@@ -135,11 +135,12 @@ def shopping_list(draft):
 
 
 class DraftStore:
+    table = "drafts"
     def __init__(self, path=None):
         self.path = Path(path or ROOT / ".runtime" / "recipes.sqlite")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
-            db.execute("CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, owner TEXT, revision INTEGER, data TEXT)")
+            db.execute(f"CREATE TABLE IF NOT EXISTS {self.table} (id TEXT PRIMARY KEY, owner TEXT, revision INTEGER, data TEXT)")
 
     @contextmanager
     def connect(self):
@@ -154,24 +155,24 @@ class DraftStore:
         draft = deepcopy(draft)
         draft.update(id=uuid4().hex, revision=0)
         with self.connect() as db:
-            db.execute("INSERT INTO drafts VALUES (?,?,?,?)", (draft["id"], owner, 0, json.dumps(draft, ensure_ascii=False)))
+            db.execute(f"INSERT INTO {self.table} VALUES (?,?,?,?)", (draft["id"], owner, 0, json.dumps(draft, ensure_ascii=False)))
         return draft
 
     def get(self, owner, draft_id):
         with self.connect() as db:
-            row = db.execute("SELECT data FROM drafts WHERE id=? AND owner=?", (draft_id, owner)).fetchone()
+            row = db.execute(f"SELECT data FROM {self.table} WHERE id=? AND owner=?", (draft_id, owner)).fetchone()
         return json.loads(row[0]) if row else None
 
     def list(self, owner):
         with self.connect() as db:
-            rows = db.execute("SELECT data FROM drafts WHERE owner=? ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
+            rows = db.execute(f"SELECT data FROM {self.table} WHERE owner=? ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
         return [{"id": data["id"], "title": data["title"]} for (raw,) in rows if (data := json.loads(raw))]
 
     def save(self, owner, draft, revision):
         draft = deepcopy(draft)
         draft["revision"] = revision + 1
         with self.connect() as db:
-            changed = db.execute("UPDATE drafts SET revision=?,data=? WHERE id=? AND owner=? AND revision=?",
+            changed = db.execute(f"UPDATE {self.table} SET revision=?,data=? WHERE id=? AND owner=? AND revision=?",
                                  (revision + 1, json.dumps(draft, ensure_ascii=False), draft["id"], owner, revision)).rowcount
         if not changed:
             raise ValueError("La receta cambió en otra pestaña. Recarga para conservar la versión más reciente.")

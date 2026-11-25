@@ -11,6 +11,7 @@ from local_model import ModelError, ModelSettings
 from recipe_workspace import DraftStore, extract_recipe, quantity, shopping_list, propose_draft
 from shopping_plan import product_key, purchase_plan
 from retailers import RETAILERS
+from shopping_cart import CartStore, add_recipe
 
 
 class RecipeDataTests(unittest.TestCase):
@@ -148,25 +149,33 @@ class RecipeRouteTests(unittest.TestCase):
         database = DraftStore(app.config["RECIPE_DB"])
         draft["rows"][0]["local_name"] = "cavolo rapa"
         draft = database.save(self.owner, draft, draft["revision"])
+        carts = CartStore(app.config["RECIPE_DB"])
+        cart = carts.current(self.owner)
+        cart, _, _ = add_recipe(cart, draft)
+        cart = carts.save(self.owner, cart, cart["revision"])
         with patch.dict("os.environ", {"TAVILY_API_KEY": ""}), patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()):
-            response = self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "stores", "products": "cavolo rapa"})
+            response = self.client.post('/mi-carrito', data={"csrf": self.csrf, "revision": cart["revision"], "action": "stores", "products": "cavolo rapa"})
         self.assertEqual(response.status_code, 303)
-        self.assertIn("TAVILY_API_KEY", self.get()["stores"]["errors"][0]["message"])
-        self.assertEqual(self.get()["stores"]["searches"], [])
-        self.assertIn(b"Productos verificados: 0", self.client.get(self.url).data)
+        self.assertIn("TAVILY_API_KEY", carts.current(self.owner)["stores"]["errors"][0]["message"])
+        self.assertEqual(carts.current(self.owner)["stores"]["searches"], [])
+        self.assertIn(b"Productos verificados: 0", self.client.get('/mi-carrito').data)
 
     def test_store_links_are_escaped_and_counted_as_candidates(self):
         draft = self.create()
         database = DraftStore(app.config["RECIPE_DB"])
         draft["rows"][0]["local_name"] = "cavolo rapa"
         draft = database.save(self.owner, draft, draft["revision"])
+        carts = CartStore(app.config["RECIPE_DB"])
+        cart = carts.current(self.owner)
+        cart, _, _ = add_recipe(cart, draft)
+        cart = carts.save(self.owner, cart, cart["revision"])
         result = {"product": "cavolo rapa", "query": "cavolo rapa comprare Milano", "cached": False,
                   "queried_at": "2026-11-24T20:00:00+00:00", "results": [{"domain": "esselunga.it", "title": "<script>alert(1)</script> Cavolo rapa",
                   "url": "https://www.esselunga.it/p/cavolo-rapa/12345678.html", "snippet": "<b>dato del proveedor</b>", "evidence": "Enlace candidato",
                   "stock": "Desconocido", "location": "Por comprobar"}]}
         with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch("recipe_routes.StoreSearchService.search", return_value=result):
-            self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "stores", "products": "cavolo rapa"})
-        page = self.client.get(self.url).get_data(as_text=True)
+            self.client.post('/mi-carrito', data={"csrf": self.csrf, "revision": cart["revision"], "action": "stores", "products": "cavolo rapa"})
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
         self.assertIn('href="https://www.esselunga.it/p/cavolo-rapa/12345678.html"', page)
         self.assertNotIn("<script>alert(1)</script>", page)
         self.assertIn("&lt;script&gt;", page)

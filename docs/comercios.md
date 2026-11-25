@@ -29,7 +29,7 @@ SAZON_SEARCH_DAILY_LIMIT=25
 .\.venv\Scripts\python scripts/check_store_search.py --product "tortilla di mais" --city "Milano" --country "Italia"
 ```
 
-El comando imprime estado, fecha y URL, nunca la clave. Si falta la credencial, devuelve código 1 sin consumir presupuesto. Después abre **Recetas → Pegar mi receta** o **Crear lista editable y buscar tiendas**, selecciona tus cadenas preferidas, elige hasta ocho productos y pulsa **Buscar y organizar mi compra**.
+El comando imprime estado, fecha y URL, nunca la clave. Si falta la credencial, devuelve código 1 sin consumir presupuesto. Después abre una receta, añade productos individuales o todos al carrito y continúa con las recetas que necesites. En **Mi carrito**, selecciona tus cadenas preferidas y pulsa **Buscar y organizar mi compra**. La búsqueda conjunta consulta cada nombre una vez; admite hasta 64 nombres y respeta el tope diario. Véase [Mi carrito](mi-carrito.md).
 
 ## Opción para estudiantes
 
@@ -45,7 +45,7 @@ Brave era el candidato inicial, pero su [documentación de facturación](https:/
 - Las consultas limitadas a comercios incluyen producto y nombres de cadenas como alternativas, sin exigir la ciudad en fichas nacionales. El dominio restringe la búsqueda; el resultado no acredita disponibilidad en Milán. Véase el [ajuste de búsqueda y su validación](compras-por-tienda.md#ajuste-de-búsqueda-pecorino-romano).
 - Máximo **25 intentos nuevos al día UTC por instalación**, incluidos los intentos fallidos. Puedes reducirlo a 0–25 con `SAZON_SEARCH_DAILY_LIMIT`. No reintenta automáticamente las consultas fallidas. La caché sigue disponible al agotar el límite.
 - Un máximo de 25 diarios equivale a 775 intentos en un mes de 31 días, por debajo de 1000 si esta instalación es el único consumidor de la cuenta. No controla el uso de otros proyectos ni sustituye el panel de Tavily. No habilita pagos ni modifica el plan.
-- Tiempo máximo de 20 segundos por consulta, hasta ocho resultados. Una receta puede tardar más al buscar varios productos; se ejecuta en segundo plano. Una consulta adicional por producto permite buscar en otras cadenas solo cuando no hay evidencia preferida y la opción está habilitada.
+- Tiempo máximo de 20 segundos por consulta, hasta ocho resultados. El carrito puede tardar más al buscar varios productos; se ejecuta en segundo plano. Una consulta adicional por producto permite buscar en otras cadenas solo cuando no hay evidencia preferida y la opción está habilitada.
 - Se envían término local, ciudad, país y dominios elegidos; no se envía el texto completo de la receta ni las restricciones. Ollama sigue siendo la IA local de traducción.
 - Los errores de autenticación, cuota, conexión, JSON o configuración conservan la receta. Los resultados parciales se conservan.
 

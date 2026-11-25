@@ -40,7 +40,7 @@ def purchase_plan(shopping, stored, retailers, pins=None):
     coverable = [name for name in requested if eligible[name]]
     ids = sorted({store_id for name in coverable for store_id in eligible[name]})
     best = ()
-    # At most 8 products and 8 configured retailers: exhaustive, not greedy.
+    # At most 8 configured retailers: enumerate stores, not product subsets.
     for size in range(1, len(ids) + 1):
         choices = [combo for combo in combinations(ids, size) if all(set(combo) & eligible[name].keys() for name in coverable)]
         if choices:

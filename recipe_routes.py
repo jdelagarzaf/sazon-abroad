@@ -7,7 +7,7 @@ from pathlib import Path
 import secrets
 from uuid import uuid4
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from adaptation import AdaptationRequest
 from ingredient_views import get_catalog
@@ -17,6 +17,7 @@ from recipe_workspace import DraftStore, LocalJobs, MAX_ROWS, extract_recipe, sh
 from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search
 from retailers import DEFAULT_PREFERENCES, commercial_result, retailer_options, resolve_retailers
 from shopping_plan import product_key, purchase_plan
+from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
 
 workspace = Blueprint("workspace", __name__)
 jobs = LocalJobs()
@@ -70,8 +71,8 @@ def get_draft(draft_id):
     return draft
 
 
-def start_job(draft, function, kind="model"):
-    database, identity = store(), owner()
+def start_job(draft, function, kind="model", database=None):
+    database, identity = database or store(), owner()
     revision = draft["revision"]
     draft.update(status="working", error=None, progress="En espera…", job_instance=jobs.instance, job_kind=kind)
     draft = database.save(identity, draft, revision)
@@ -322,52 +323,7 @@ def edit(draft_id):
                 draft["stores"] = None
                 draft = store().save(owner(), draft, draft["revision"])
             elif action == "stores":
-                products = shopping_list(draft)
-                chosen = request.form.getlist("products")
-                names = list(dict.fromkeys(item["name"] for item in products if item["name"] in chosen))
-                if not 1 <= len(names) <= 8:
-                    raise ValueError("Elige entre 1 y 8 productos para buscar.")
-                if not draft["context"]["city"]:
-                    raise ValueError("Guarda una ciudad antes de buscar comercios.")
-                available = retailer_options(draft["context"]["destination_country"])
-                saved_preferences = draft.get("store_preferences", {})
-                preferred_ids = request.form.getlist("retailers") if "preferences_form" in request.form else saved_preferences.get("ids", [row["id"] for row in available if row["id"] in DEFAULT_PREFERENCES])
-                custom = bounded(request.form.get("custom_retailers", saved_preferences.get("custom", "")), 400, "dominios de comercios")
-                preferred = resolve_retailers(draft["context"]["destination_country"], preferred_ids, custom)
-                allow_other = request.form.get("allow_other") == "1" if "preferences_form" in request.form else saved_preferences.get("allow_other", True)
-                additional = [row for row in available if row["id"] not in {store["id"] for store in preferred}]
-                draft["store_preferences"] = {"ids": preferred_ids, "custom": custom, "allow_other": allow_other}
-                draft["store_assignments"] = {}
-                draft["stores"] = {"searches": [], "errors": [], "requested": names, "preferred": [row["id"] for row in preferred]}
-                database_path = current_app.config.get("SEARCH_DB")
-                def search(data, progress):
-                    results, errors = [], []
-                    search_service = StoreSearchService(database_path)
-                    for name in names:
-                        progress("Buscando comercios: " + name)
-                        try:
-                            def lookup(retailers):
-                                domains = sorted({domain for store in retailers for domain in store["domains"]})
-                                raw = search_service.search(name, data["context"]["city"], data["context"]["destination_country"], data["context"]["target_language"], domains=domains)
-                                accepted = [hit for candidate in raw["results"] if (hit := commercial_result(candidate, name, retailers))]
-                                return {**raw, "results": accepted, "discarded": len(raw["results"]) - len(accepted), "domains": domains}
-                            primary = lookup(preferred)
-                            primary["queries"] = [{key: value for key, value in primary.items() if key != "results"}]
-                            results.append(primary)
-                            if not primary["results"] and allow_other and additional:
-                                extra = lookup(additional)
-                                primary["results"] = extra["results"]
-                                primary["queries"].append({key: value for key, value in extra.items() if key != "results"})
-                                primary["cached"] = primary["cached"] and extra["cached"]
-                                primary["queried_at"] = extra["queried_at"]
-                                primary["discarded"] += extra["discarded"]
-                        except StoreSearchError as exc:
-                            errors.append({"product": name, "message": str(exc)})
-                            if "TAVILY_API_KEY" in str(exc) or "clave" in str(exc).lower() or "cuota" in str(exc) or "diario" in str(exc):
-                                break
-                    data["stores"] = {"searches": results, "errors": errors, "requested": names, "preferred": [row["id"] for row in preferred]}
-                    return data
-                start_job(draft, search, kind="search")
+                start_job(draft, prepare_store_search(draft), kind="search")
             elif action in {"store_plan", "reset_store_plan"}:
                 available = configured_retailers(draft)
                 stored = draft.get("stores")
@@ -389,24 +345,59 @@ def edit(draft_id):
                 dialog_id = created_row_id
                 error = "El ingrediente se guardó, pero no se pudo generar: " + error
             modal_values = request.form if dialog_id else None
-    shopping = shopping_list(draft)
-    products = list(dict.fromkeys(item["name"] for item in shopping))
-    searches = (draft.get("stores") or {}).get("searches", [])
-    retailers = configured_retailers(draft)
-    plan = purchase_plan(shopping, draft.get("stores"), retailers, draft.get("store_assignments", {}) if draft.get("stores") else {})
-    preferences = draft.get("store_preferences", {"ids": [row["id"] for row in retailer_options(draft["context"]["destination_country"]) if row["id"] in DEFAULT_PREFERENCES], "custom": "", "allow_other": True})
-    search_selection = None
-    if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
-        preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
-        search_selection = request.form.getlist("products")
-    return render_template("recipe_workspace.html", draft=draft, shopping=shopping, error=error,
-                           searches=searches,
-                           search_products=products, ingredient_notes=ingredient_notes,
-                           dialog_id=dialog_id, modal_values=modal_values,
-                           retailers=retailers, retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
-                           purchase_plan=plan, product_key=product_key,
-                           search_selection=search_selection,
-                           manual_search=manual_search, search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200
+    return render_template("recipe_workspace.html", draft=draft, shopping=shopping_list(draft), error=error,
+                           ingredient_notes=ingredient_notes, dialog_id=dialog_id, modal_values=modal_values,
+                           manual_search=manual_search), 400 if error else 200
+
+
+
+def prepare_store_search(draft, max_products=8):
+    products = cart_items(draft) if draft.get("is_cart") else shopping_list(draft)
+    chosen = request.form.getlist("products")
+    names = list(dict.fromkeys(item["name"] for item in products if item["name"] in chosen))
+    if not 1 <= len(names) <= max_products:
+        raise ValueError(f"Elige entre 1 y {max_products} productos para buscar.")
+    if not draft["context"]["city"]:
+        raise ValueError("Guarda una ciudad antes de buscar comercios.")
+    available = retailer_options(draft["context"]["destination_country"])
+    saved_preferences = draft.get("store_preferences", {})
+    preferred_ids = request.form.getlist("retailers") if "preferences_form" in request.form else saved_preferences.get("ids", [row["id"] for row in available if row["id"] in DEFAULT_PREFERENCES])
+    custom = bounded(request.form.get("custom_retailers", saved_preferences.get("custom", "")), 400, "dominios de comercios")
+    preferred = resolve_retailers(draft["context"]["destination_country"], preferred_ids, custom)
+    allow_other = request.form.get("allow_other") == "1" if "preferences_form" in request.form else saved_preferences.get("allow_other", True)
+    additional = [row for row in available if row["id"] not in {store["id"] for store in preferred}]
+    draft["store_preferences"] = {"ids": preferred_ids, "custom": custom, "allow_other": allow_other}
+    draft["store_assignments"] = {}
+    draft["stores"] = {"searches": [], "errors": [], "requested": names, "preferred": [row["id"] for row in preferred]}
+    database_path = current_app.config.get("SEARCH_DB")
+    def search(data, progress):
+        results, errors = [], []
+        search_service = StoreSearchService(database_path)
+        for name in names:
+            progress("Buscando comercios: " + name)
+            try:
+                def lookup(retailers):
+                    domains = sorted({domain for store in retailers for domain in store["domains"]})
+                    raw = search_service.search(name, data["context"]["city"], data["context"]["destination_country"], data["context"]["target_language"], domains=domains)
+                    accepted = [hit for candidate in raw["results"] if (hit := commercial_result(candidate, name, retailers))]
+                    return {**raw, "results": accepted, "discarded": len(raw["results"]) - len(accepted), "domains": domains}
+                primary = lookup(preferred)
+                primary["queries"] = [{key: value for key, value in primary.items() if key != "results"}]
+                results.append(primary)
+                if not primary["results"] and allow_other and additional:
+                    extra = lookup(additional)
+                    primary["results"] = extra["results"]
+                    primary["queries"].append({key: value for key, value in extra.items() if key != "results"})
+                    primary["cached"] = primary["cached"] and extra["cached"]
+                    primary["queried_at"] = extra["queried_at"]
+                    primary["discarded"] += extra["discarded"]
+            except StoreSearchError as exc:
+                errors.append({"product": name, "message": str(exc)})
+                if "TAVILY_API_KEY" in str(exc) or "clave" in str(exc).lower() or "cuota" in str(exc) or "diario" in str(exc):
+                    break
+        data["stores"] = {"searches": results, "errors": errors, "requested": names, "preferred": [row["id"] for row in preferred]}
+        return data
+    return search
 
 
 def configured_retailers(draft):
@@ -421,6 +412,106 @@ def configured_retailers(draft):
 def status(draft_id):
     draft = get_draft(draft_id)
     return {"status": draft["status"], "progress": draft["progress"], "revision": draft["revision"]}, {"Cache-Control": "no-store"}
+
+
+def cart_store():
+    return CartStore(current_app.config.get("CART_DB") or current_app.config.get("RECIPE_DB"))
+
+
+def get_cart():
+    database = cart_store()
+    data = database.current(owner())
+    if data["status"] == "working" and data.get("job_instance") != jobs.instance:
+        revision = data["revision"]
+        data.update(status="editable", error="La búsqueda se interrumpió al reiniciar. Se conserva tu carrito; puedes reintentar.")
+        data = database.save(owner(), data, revision)
+    return data
+
+
+@workspace.post("/mi-receta/<draft_id>/carrito")
+def cart_add(draft_id):
+    check_csrf()
+    recipe = get_draft(draft_id)
+    try:
+        if request.form.get("revision") != str(recipe["revision"]):
+            raise ValueError("La receta cambió. Recarga antes de añadir al carrito.")
+        if recipe["status"] == "working":
+            raise ValueError("Espera a que terminen las propuestas antes de añadir al carrito.")
+        cart = get_cart()
+        updated, added, pending = add_recipe(cart, recipe, request.form.get("row") or None)
+        cart_store().save(owner(), updated, cart["revision"])
+        message = f"Carrito actualizado: {added} ingrediente(s) de esta receta. Los que ya estaban se actualizaron sin duplicarse."
+        if pending:
+            message += f" {pending} pendiente(s) de propuesta no se añadieron."
+        flash(message, "success")
+    except ValueError as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
+
+
+@workspace.route("/mi-carrito", methods=["GET", "POST"])
+def cart():
+    csrf_token()
+    draft, error = get_cart(), None
+    if request.method == "POST":
+        check_csrf()
+        try:
+            if request.form.get("revision") != str(draft["revision"]):
+                raise ValueError("El carrito cambió en otra pestaña. Recarga antes de guardar.")
+            if draft["status"] == "working":
+                raise ValueError("Espera a que termine la búsqueda antes de editar el carrito.")
+            action = request.form.get("action")
+            database = cart_store()
+            if action == "stores":
+                search = prepare_store_search(draft, MAX_SEARCH_PRODUCTS)
+                start_job(draft, search, kind="search", database=database)
+            elif action in {"store_plan", "reset_store_plan"}:
+                stored = draft.get("stores")
+                if not stored:
+                    raise ValueError("Busca primero los productos para distribuir la compra.")
+                pins = {name: value for name in stored["requested"] if (value := request.form.get("pin_" + product_key(name), ""))} if action == "store_plan" else {}
+                purchase_plan(cart_items(draft), stored, configured_retailers(draft), pins)
+                draft["store_assignments"] = pins
+                database.save(owner(), draft, draft["revision"])
+            elif action in {"remove", "clear", "location"}:
+                if action == "remove":
+                    item = next((item for item in cart_items(draft) if cart_item_key(item) == request.form.get("item")), None)
+                    if not item:
+                        raise ValueError("Ese producto ya no está en el carrito. Recarga la página.")
+                    draft["rows"] = [row for row in draft["rows"] if row["id"] not in item["rows"]]
+                elif action == "clear":
+                    draft["rows"] = []
+                    draft["checklist_id"] = uuid4().hex
+                else:
+                    draft["context"]["city"] = bounded(request.form.get("city", ""), 160, "ciudad", True)
+                draft.update(stores=None, store_assignments={}, error=None)
+                database.save(owner(), draft, draft["revision"])
+            else:
+                raise ValueError("Acción desconocida.")
+            return redirect(url_for("workspace.cart"), code=303)
+        except (ValueError, ModelError) as exc:
+            error = str(exc)
+            draft = get_cart()
+    shopping = cart_items(draft)
+    preferences = draft.get("store_preferences", {"ids": [row["id"] for row in retailer_options(draft["context"]["destination_country"]) if row["id"] in DEFAULT_PREFERENCES], "custom": "", "allow_other": True})
+    selection = None
+    if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
+        preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
+        selection = request.form.getlist("products")
+    available = configured_retailers(draft)
+    return render_template("shopping_cart.html", draft=draft, shopping=shopping, error=error,
+        source_rows={row["id"]: row for row in draft["rows"]}, cart_item_key=cart_item_key,
+        retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
+        search_selection=selection, search_product_limit=MAX_SEARCH_PRODUCTS,
+        search_products=list(dict.fromkeys(item["name"] for item in shopping)),
+        purchase_plan=purchase_plan(shopping, draft.get("stores"), available, draft.get("store_assignments", {}) if draft.get("stores") else {}),
+        search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200
+
+
+@workspace.get("/mi-carrito/estado")
+def cart_status():
+    data = get_cart()
+    return {"status": data["status"], "progress": data["progress"], "revision": data["revision"]}, {"Cache-Control": "no-store"}
 
 
 @workspace.post("/mi-receta/<draft_id>/borrar")

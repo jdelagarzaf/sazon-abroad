@@ -1,0 +1,199 @@
+from copy import deepcopy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from app import app
+from recipe_workspace import DraftStore, extract_recipe
+from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key
+from shopping_plan import product_key
+
+
+class CartTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = str(Path(self.temp.name) / "recipes.sqlite")
+        app.config.update(TESTING=True, RECIPE_DB=self.path, SEARCH_DB=str(Path(self.temp.name) / "stores.sqlite"))
+        self.client = app.test_client()
+        self.client.get('/mi-carrito')
+        with self.client.session_transaction() as session:
+            self.owner, self.csrf = session['recipe_owner'], session['recipe_csrf']
+        self.carts = CartStore(self.path)
+
+    def tearDown(self):
+        app.config.pop('RECIPE_DB', None)
+        app.config.pop('SEARCH_DB', None)
+        self.temp.cleanup()
+
+    def recipe(self, amount='100 g', product='pecorino romano', title='Pasta'):
+        data = extract_recipe(f'{title}\nIngredientes\n{amount} de queso\nPreparación\nCocina.')
+        data['rows'][0]['local_name'] = product
+        return DraftStore(self.path).create(self.owner, data)
+
+    def add(self, recipe, row=None):
+        data = {'csrf': self.csrf, 'revision': recipe['revision']}
+        if row:
+            data['row'] = row
+        return self.client.post(f"/mi-receta/{recipe['id']}/carrito", data=data)
+
+    def post(self, **data):
+        return self.client.post('/mi-carrito', data={'csrf': self.csrf, 'revision': self.carts.current(self.owner)['revision'], **data})
+
+    def test_empty_cart_navigation_and_recipe_does_not_render_store_search(self):
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('Tu carrito está vacío', page)
+        self.assertNotIn('Buscar y organizar mi compra', page)
+        recipe = self.recipe()
+        page = self.client.get(f"/mi-receta/{recipe['id']}").get_data(as_text=True)
+        self.assertIn('Añadir todos al carrito', page)
+        self.assertIn('Añadir pecorino romano al carrito', page)
+        self.assertNotIn('¿Dónde comprar', page)
+        self.assertNotIn('Buscar y organizar mi compra', page)
+
+    def test_cross_recipe_quantities_merge_and_repeat_add_is_idempotent(self):
+        one, two = self.recipe(), self.recipe('0.2 kg', 'Pecorino Romano', 'Ensalada')
+        self.add(one)
+        self.add(one)
+        self.add(two)
+        cart = self.carts.current(self.owner)
+        self.assertEqual(len(cart['rows']), 2)
+        self.assertEqual(cart_items(cart)[0]['amount'], '300 g')
+        self.assertEqual(len(cart_items(cart)[0]['origins']), 2)
+        self.assertEqual(len(DraftStore(self.path).list(self.owner)), 2)  # cart is not a recipe
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('300 g', page)
+        self.assertIn('Ensalada', page)
+
+    def test_single_row_and_pending_proposals_are_explicit(self):
+        recipe = self.recipe()
+        recipe['rows'].append({'id': 'pending', 'name': 'sal', 'amount': 'al gusto', 'use': '', 'preparation': ''})
+        recipe = DraftStore(self.path).save(self.owner, recipe, recipe['revision'])
+        self.add(recipe, recipe['rows'][0]['id'])
+        self.assertEqual(len(self.carts.current(self.owner)['rows']), 1)
+        response = self.add(recipe)
+        page = self.client.get(response.location).get_data(as_text=True)
+        self.assertIn('pendiente(s) de propuesta no se añadieron', page)
+        self.add(recipe, 'pending')
+        self.assertEqual(len(self.carts.current(self.owner)['rows']), 1)
+
+    def test_adding_edited_source_replaces_its_snapshot_only(self):
+        one, two = self.recipe(), self.recipe('50 g', title='Otra receta')
+        self.add(one)
+        self.add(two)
+        one['rows'][0]['amount'] = '200 g'
+        one = DraftStore(self.path).save(self.owner, one, one['revision'])
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '150 g')
+        self.add(one)
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '250 g')
+
+    def test_incompatible_units_presentations_and_unknown_quantities_are_not_guessed(self):
+        one, two = self.recipe('100 g'), self.recipe('1 taza')
+        self.add(one)
+        self.add(two)
+        self.assertEqual(len(cart_items(self.carts.current(self.owner))), 2)
+        alternative = self.recipe('80 g')
+        alternative['rows'][0].update(selected_name='mozzarella', selected_amount='')
+        alternative = DraftStore(self.path).save(self.owner, alternative, alternative['revision'])
+        self.add(alternative)
+        self.assertEqual(cart_items(self.carts.current(self.owner))[-1]['amount'], 'Por confirmar')
+
+    def test_search_is_once_per_unique_product_across_recipes_and_units(self):
+        self.add(self.recipe())
+        self.add(self.recipe('1 taza', 'Pecorino Romano'))
+        self.add(self.recipe('2 g', 'sale'))
+        def search(product, *_args, **_kwargs):
+            return {'product': product, 'query': product, 'cached': False, 'queried_at': '2026-11-25',
+                'results': [{'url': 'https://www.esselunga.it/p/' + product.replace(' ', '-') + '/12345678', 'title': product}]}
+        with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
+            result = self.post(action='stores', products=['pecorino romano', 'sale'])
+        self.assertEqual(result.status_code, 303)
+        self.assertEqual(lookup.call_count, 2)
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('2 de 2 productos con evidencia', page)
+        self.assertIn('1 tienda', page)
+        self.assertIn('Compra en Esselunga', page)
+        self.assertEqual(self.carts.current(self.owner)['status'], 'ready')
+        with patch('recipe_routes.StoreSearchService.search') as lookup:
+            self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('sale'): 'esselunga'}).status_code, 303)
+            self.assertEqual(self.post(action='reset_store_plan').status_code, 303)
+            lookup.assert_not_called()
+
+    def test_cart_search_accepts_more_than_eight_products(self):
+        names = [f'prodotto{i}' for i in range(9)]
+        for name in names:
+            self.add(self.recipe(product=name))
+        def search(product, *_args, **_kwargs):
+            return {'product': product, 'query': product, 'cached': True, 'queried_at': '2026-11-25',
+                    'results': [{'url': f'https://www.esselunga.it/p/{product}/12345678', 'title': product}]}
+        with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
+            result = self.post(action='stores', products=names)
+        self.assertEqual(result.status_code, 303)
+        self.assertEqual(lookup.call_count, 9)
+        self.assertIn('9 de 9 productos con evidencia', self.client.get('/mi-carrito').get_data(as_text=True))
+
+    def test_cart_size_bound_is_atomic_and_same_rows_can_still_be_updated(self):
+        source = self.recipe()
+        cart = self.carts.current(self.owner)
+        cart['rows'] = [{**source['rows'][0], 'id': f'existing:{i}'} for i in range(128)]
+        with self.assertRaises(ValueError):
+            add_recipe(cart, source)
+        self.assertEqual(len(cart['rows']), 128)
+        cart['rows'][0]['id'] = f"{source['id']}:{source['rows'][0]['id']}"
+        updated, _, _ = add_recipe(cart, source)
+        self.assertEqual(len(updated['rows']), 128)
+
+    def test_remove_group_clear_and_location_invalidate_search(self):
+        self.add(self.recipe())
+        self.add(self.recipe('50 g', title='Otra'))
+        self.add(self.recipe('2 g', 'sale'))
+        cart = self.carts.current(self.owner)
+        self.post(action='remove', item=cart_item_key(cart_items(cart)[0]))
+        self.assertEqual([item['name'] for item in cart_items(self.carts.current(self.owner))], ['sale'])
+        self.post(action='location', city='Roma')
+        self.assertEqual(self.carts.current(self.owner)['context']['city'], 'Roma')
+        self.post(action='clear')
+        self.assertEqual(self.carts.current(self.owner)['rows'], [])
+
+    def test_session_isolation_csrf_and_stale_revision(self):
+        recipe = self.recipe()
+        self.add(recipe)
+        old = self.carts.current(self.owner)
+        self.post(action='location', city='Roma')
+        self.assertEqual(self.client.post('/mi-carrito', data={'csrf': self.csrf, 'revision': old['revision'], 'action': 'clear'}).status_code, 400)
+        self.assertEqual(self.client.post('/mi-carrito', data={'action': 'clear'}).status_code, 400)
+        self.assertEqual(self.client.post(f"/mi-receta/{recipe['id']}/carrito", data={}).status_code, 400)
+        stranger = app.test_client()
+        self.assertIn('Tu carrito está vacío', stranger.get('/mi-carrito').get_data(as_text=True))
+        with stranger.session_transaction() as session:
+            token = session['recipe_csrf']
+        self.assertEqual(stranger.post(f"/mi-receta/{recipe['id']}/carrito", data={'csrf': token, 'revision': recipe['revision']}).status_code, 404)
+
+    def test_destination_mismatch_and_working_cart_do_not_mix_or_overwrite(self):
+        self.add(self.recipe())
+        before = self.carts.current(self.owner)
+        other = self.recipe()
+        other['context']['destination_country'] = 'Alemania'
+        with self.assertRaises(ValueError):
+            add_recipe(before, other)
+        busy = deepcopy(before)
+        busy['status'] = 'working'
+        with self.assertRaises(ValueError):
+            add_recipe(busy, self.recipe())
+        self.assertEqual(self.carts.current(self.owner), before)
+
+    def test_deleted_recipe_does_not_delete_cart_snapshot(self):
+        recipe = self.recipe()
+        self.add(recipe)
+        self.client.post(f"/mi-receta/{recipe['id']}/borrar", data={'csrf': self.csrf})
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '100 g')
+
+    def test_restart_recovers_cart_and_keeps_its_contents(self):
+        self.add(self.recipe())
+        cart = self.carts.current(self.owner)
+        cart.update(status='working', job_instance='old-process')
+        self.carts.save(self.owner, cart, cart['revision'])
+        result = self.client.get('/mi-carrito/estado')
+        self.assertEqual(result.json['status'], 'editable')
+        self.assertIn('interrumpió', self.carts.current(self.owner)['error'])
+        self.assertTrue(self.carts.current(self.owner)['rows'])
