@@ -18,7 +18,8 @@ from search import normalize
 
 ROOT = Path(__file__).resolve().parent
 MAX_ROWS = 16
-UNITS = {"g": ("g", 1), "gramos": ("g", 1), "kg": ("g", 1000),
+UNITS = {"g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1), "gramos": ("g", 1),
+         "grammi": ("g", 1), "grammo": ("g", 1), "grams": ("g", 1), "kg": ("g", 1000),
          "ml": ("ml", 1), "l": ("ml", 1000), "litros": ("ml", 1000),
          "taza": ("taza", 1), "tazas": ("taza", 1),
          "cucharada": ("cda", 1), "cucharadas": ("cda", 1), "cda": ("cda", 1),
@@ -72,7 +73,7 @@ def extract_recipe(raw):
 
 
 def quantity(amount):
-    match = re.fullmatch(rf"({NUMBER})\s*([\w]+)?", amount.strip())
+    match = re.fullmatch(rf"({NUMBER})\s*([\w]+\.?)?", amount.strip())
     if not match:
         return None
     number, unit = match.groups()

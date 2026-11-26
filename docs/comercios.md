@@ -29,7 +29,7 @@ SAZON_SEARCH_DAILY_LIMIT=25
 .\.venv\Scripts\python scripts/check_store_search.py --product "tortilla di mais" --city "Milano" --country "Italia"
 ```
 
-El comando imprime estado, fecha y URL, nunca la clave. Si falta la credencial, devuelve código 1 sin consumir presupuesto. Después abre una receta, añade productos individuales o todos al carrito y continúa con las recetas que necesites. En **Mi carrito**, selecciona tus cadenas preferidas y pulsa **Buscar y organizar mi compra**. La búsqueda conjunta consulta cada nombre una vez; admite hasta 64 nombres y respeta el tope diario. Véase [Mi carrito](mi-carrito.md).
+El comando imprime estado, fecha y URL, nunca la clave. Si falta la credencial, devuelve código 1 sin consumir presupuesto. Después abre una receta, añade productos individuales o todos al carrito y continúa con las recetas que necesites. En **Mi carrito**, selecciona tus cadenas preferidas y pulsa **Buscar dónde comprar todo**. La búsqueda conjunta consulta cada nombre una vez; incluye todos los productos del carrito y respeta el tope diario. Véase [Mi carrito](mi-carrito.md).
 
 ## Opción para estudiantes
 

@@ -135,15 +135,20 @@
   .recipe-row-actions .recipe-icon-button { width: 2rem; }
   .recipe-cart-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem 1rem; }
   .recipe-cart-toolbar .recipe-secondary-button { font-size: .8rem; padding: .5rem .65rem; }
-  .cart-products { border: 1px solid var(--color-line); border-radius: 1rem; background: var(--color-surface); overflow: hidden; }
-  .cart-product { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--color-line); }
-  .cart-product:last-child { border-bottom: 0; }
-  .cart-product-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cart-products { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; }
+  .cart-product { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: start; align-items: start; gap: .5rem; padding: .85rem; border: 1px solid var(--color-line); border-radius: .85rem; background: var(--color-surface); }
+  .cart-product-info { min-width: 0; overflow-wrap: anywhere; }
   .cart-product-info > strong { color: var(--color-brand); font-size: .95rem; }
-  .cart-product-amount { max-width: 30%; font-size: .875rem; padding-top: .15rem; text-align: right; overflow-wrap: anywhere; }
-  .cart-origins { font-size: .8rem; margin-top: .3rem; }
-  .cart-origins summary { color: var(--color-muted); font-size: .75rem; font-weight: 400; }
-  .cart-origins li { margin-top: .4rem; }
+  .cart-product-amount { grid-column: 1 / -1; font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
+  .cart-origins { font-size: .75rem; line-height: 1.45; color: var(--color-muted); margin-top: .3rem; }
+  .cart-origins a:hover { text-decoration: underline; text-underline-offset: .15em; }
+  .cart-product > form .recipe-icon-button { width: 1.7rem; height: 1.7rem; border: 0; background: transparent; }
+  .cart-notes { grid-column: 1 / -1; font-size: .8rem; }
+  .cart-notes summary { font-size: .75rem; font-weight: 400; }
+  .cart-notes p { margin-top: .5rem; }
+  .cart-search-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  @media (min-width: 75rem) { .cart-products { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+  @media (max-width: 24rem) { .cart-products { gap: .5rem; } .cart-product { padding: .65rem; gap: .4rem; } }
   .cart-location { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
   .cart-location p { align-self: center; }
   @media (min-width: 75rem) {

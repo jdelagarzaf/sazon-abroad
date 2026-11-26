@@ -64,6 +64,8 @@ class CartTests(unittest.TestCase):
         page = self.client.get('/mi-carrito').get_data(as_text=True)
         self.assertIn('300 g', page)
         self.assertIn('Ensalada', page)
+        self.assertNotIn('Ver recetas', page)
+        self.assertNotIn('name="products"', page)
 
     def test_single_row_and_pending_proposals_are_explicit(self):
         recipe = self.recipe()
@@ -91,7 +93,8 @@ class CartTests(unittest.TestCase):
         one, two = self.recipe('100 g'), self.recipe('1 taza')
         self.add(one)
         self.add(two)
-        self.assertEqual(len(cart_items(self.carts.current(self.owner))), 2)
+        self.assertEqual(len(cart_items(self.carts.current(self.owner))), 1)
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '100 g + 1 taza')
         alternative = self.recipe('80 g')
         alternative['rows'][0].update(selected_name='mozzarella', selected_amount='')
         alternative = DraftStore(self.path).save(self.owner, alternative, alternative['revision'])
@@ -106,7 +109,7 @@ class CartTests(unittest.TestCase):
             return {'product': product, 'query': product, 'cached': False, 'queried_at': '2026-11-25',
                 'results': [{'url': 'https://www.esselunga.it/p/' + product.replace(' ', '-') + '/12345678', 'title': product}]}
         with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
-            result = self.post(action='stores', products=['pecorino romano', 'sale'])
+            result = self.post(action='stores')
         self.assertEqual(result.status_code, 303)
         self.assertEqual(lookup.call_count, 2)
         page = self.client.get('/mi-carrito').get_data(as_text=True)
@@ -127,10 +130,49 @@ class CartTests(unittest.TestCase):
             return {'product': product, 'query': product, 'cached': True, 'queried_at': '2026-11-25',
                     'results': [{'url': f'https://www.esselunga.it/p/{product}/12345678', 'title': product}]}
         with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
-            result = self.post(action='stores', products=names)
+            result = self.post(action='stores')
         self.assertEqual(result.status_code, 303)
         self.assertEqual(lookup.call_count, 9)
         self.assertIn('9 de 9 productos con evidencia', self.client.get('/mi-carrito').get_data(as_text=True))
+
+    def test_different_recipe_presentations_merge_with_visible_unique_origins(self):
+        one, two = self.recipe('100 gr.'), self.recipe('0.2 kg', 'Pecorino Romano', 'Ensalada')
+        one['rows'][0]['preparation'] = 'rallado'
+        two['rows'][0]['preparation'] = 'en bloque'
+        one = DraftStore(self.path).save(self.owner, one, one['revision'])
+        two = DraftStore(self.path).save(self.owner, two, two['revision'])
+        self.add(one)
+        self.add(two)
+        items = cart_items(self.carts.current(self.owner))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['amount'], '300 g')
+        self.assertEqual([recipe['title'] for recipe in items[0]['recipes']], ['Pasta', 'Ensalada'])
+        self.assertIn('Presentación en las recetas: rallado · en bloque', items[0]['notes'])
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        subtitle = page.split('<p class="cart-origins">', 1)[1].split('</p>', 1)[0]
+        self.assertIn('Pasta', subtitle)
+        self.assertIn('Ensalada', subtitle)
+        self.assertNotIn('<details', subtitle)
+
+    def test_repeated_unknown_amounts_stay_one_card_without_fabricated_total(self):
+        self.add(self.recipe(''))
+        self.add(self.recipe('', title='Otra'))
+        items = cart_items(self.carts.current(self.owner))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['amount'], 'Por confirmar (2 aportaciones)')
+        self.assertEqual(len(items[0]['recipes']), 2)
+        self.assertEqual(len(items[0]['rows']), 2)
+
+    def test_cart_search_ignores_old_subset_and_searches_every_product(self):
+        self.add(self.recipe())
+        self.add(self.recipe('10 g', 'sale'))
+        def search(product, *_args, **_kwargs):
+            return {'product': product, 'query': product, 'cached': True, 'queried_at': '2026-11-25',
+                    'results': [{'url': f'https://www.esselunga.it/p/{product.replace(" ", "-")}/12345678', 'title': product}]}
+        with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
+            self.assertEqual(self.post(action='stores', products=['sale']).status_code, 303)
+        self.assertEqual(lookup.call_count, 2)
+        self.assertEqual(set(self.carts.current(self.owner)['stores']['requested']), {'pecorino romano', 'sale'})
 
     def test_cart_size_bound_is_atomic_and_same_rows_can_still_be_updated(self):
         source = self.recipe()

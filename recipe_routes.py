@@ -353,7 +353,7 @@ def edit(draft_id):
 
 def prepare_store_search(draft, max_products=8):
     products = cart_items(draft) if draft.get("is_cart") else shopping_list(draft)
-    chosen = request.form.getlist("products")
+    chosen = [item["name"] for item in products] if draft.get("is_cart") else request.form.getlist("products")
     names = list(dict.fromkeys(item["name"] for item in products if item["name"] in chosen))
     if not 1 <= len(names) <= max_products:
         raise ValueError(f"Elige entre 1 y {max_products} productos para buscar.")
@@ -494,15 +494,12 @@ def cart():
             draft = get_cart()
     shopping = cart_items(draft)
     preferences = draft.get("store_preferences", {"ids": [row["id"] for row in retailer_options(draft["context"]["destination_country"]) if row["id"] in DEFAULT_PREFERENCES], "custom": "", "allow_other": True})
-    selection = None
     if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
         preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
-        selection = request.form.getlist("products")
     available = configured_retailers(draft)
     return render_template("shopping_cart.html", draft=draft, shopping=shopping, error=error,
-        source_rows={row["id"]: row for row in draft["rows"]}, cart_item_key=cart_item_key,
+        cart_item_key=cart_item_key,
         retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
-        search_selection=selection, search_product_limit=MAX_SEARCH_PRODUCTS,
         search_products=list(dict.fromkeys(item["name"] for item in shopping)),
         purchase_plan=purchase_plan(shopping, draft.get("stores"), available, draft.get("store_assignments", {}) if draft.get("stores") else {}),
         search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200

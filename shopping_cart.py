@@ -1,5 +1,6 @@
 """One persistent shopping cart per browser owner, with recipe-row snapshots."""
 from copy import deepcopy
+from collections import Counter
 from hashlib import sha256
 import json
 from uuid import uuid4
@@ -8,7 +9,7 @@ from recipe_workspace import DraftStore, extract_recipe, shopping_list
 from search import normalize
 
 MAX_CART_ROWS = 128
-MAX_SEARCH_PRODUCTS = 64
+MAX_SEARCH_PRODUCTS = MAX_CART_ROWS
 
 
 class CartStore(DraftStore):
@@ -28,16 +29,44 @@ class CartStore(DraftStore):
 
 
 def cart_items(cart):
-    # Use one display spelling across units/presentations so searches are unique.
-    rows, names = [], {}
+    # One card per product; preparation belongs to the source recipe, not its identity.
+    # The existing quantity rules sum compatible units without guessing conversions.
+    rows, names, presentations = [], {}, {}
     for source in cart["rows"]:
         row = dict(source)
         key = "selected_name" if row.get("selected_name") else "local_name"
         value = row.get(key)
         if value:
             row[key] = names.setdefault(normalize(value), value)
+            if row.get("preparation"):
+                presentations.setdefault(normalize(value), []).append(row["preparation"])
+        row["preparation"] = ""
         rows.append(row)
-    return shopping_list({"rows": rows})
+    groups = {}
+    for item in shopping_list({"rows": rows}):
+        identity = normalize(item["name"])
+        if identity not in groups:
+            groups[identity] = {**item, "rows": [], "origins": [], "notes": [], "amounts": []}
+        group = groups[identity]
+        group["rows"].extend(item["rows"])
+        group["origins"].extend(item["origins"])
+        group["notes"].extend(note for note in item["notes"] if note not in group["notes"])
+        group["amounts"].append(item["amount"])
+    for identity, item in groups.items():
+        parts = []
+        for amount, count in Counter(item.pop("amounts")).items():
+            if count == 1:
+                parts.append(amount)
+            elif normalize(amount) in {"por confirmar", "al gusto", "cantidad necesaria"}:
+                parts.append(f"{amount} ({count} aportaciones)")
+            else:
+                parts.append(f"{count} × {amount}")
+        item["amount"] = " + ".join(parts)
+        if identity in presentations:
+            item["notes"].append("Presentación en las recetas: " + " · ".join(dict.fromkeys(presentations[identity])))
+        item["recipes"] = list({row["source_recipe_id"]: {"id": row["source_recipe_id"], "title": row["source_recipe_title"],
+            "row_id": row["source_row_id"]} for row in cart["rows"] if row["id"] in item["rows"] and row.get("source_recipe_id")}.values())
+    return list(groups.values())
 
 
 def cart_item_key(item):
