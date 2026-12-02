@@ -497,11 +497,19 @@ def cart():
     if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
         preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
     available = configured_retailers(draft)
+    plan = purchase_plan(shopping, draft.get("stores"), available, draft.get("store_assignments", {}) if draft.get("stores") else {})
+    grouped = bool(draft.get("stores")) and draft["status"] != "working"
+    sections = list(plan["groups"]) if grouped else [{"store": None, "items": shopping}]
+    if grouped:
+        remaining = [item for item in shopping if item["name"] not in plan["assignments"]]
+        if remaining:
+            sections.append({"store": None, "items": remaining})
     return render_template("shopping_cart.html", draft=draft, shopping=shopping, error=error,
-        cart_item_key=cart_item_key,
+        cart_item_key=cart_item_key, cart_sections=sections, cart_grouped=grouped,
+        allocations={row["name"]: row for row in plan["rows"]},
         retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
         search_products=list(dict.fromkeys(item["name"] for item in shopping)),
-        purchase_plan=purchase_plan(shopping, draft.get("stores"), available, draft.get("store_assignments", {}) if draft.get("stores") else {}),
+        purchase_plan=plan,
         search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200
 
 

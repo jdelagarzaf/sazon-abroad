@@ -135,20 +135,40 @@
   .recipe-row-actions .recipe-icon-button { width: 2rem; }
   .recipe-cart-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem 1rem; }
   .recipe-cart-toolbar .recipe-secondary-button { font-size: .8rem; padding: .5rem .65rem; }
-  .cart-products { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; }
-  .cart-product { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: start; align-items: start; gap: .5rem; padding: .85rem; border: 1px solid var(--color-line); border-radius: .85rem; background: var(--color-surface); }
+  .cart-products { border: 1px solid var(--color-line); border-radius: .85rem; background: var(--color-surface); }
+  .cart-product { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr) 1.7rem; align-items: center; gap: .65rem; padding: .5rem .85rem; border-bottom: 1px solid var(--color-line); }
+  .cart-product:last-child { border-bottom: 0; }
   .cart-product-info { min-width: 0; overflow-wrap: anywhere; }
-  .cart-product-info > strong { color: var(--color-brand); font-size: .95rem; }
-  .cart-product-amount { grid-column: 1 / -1; font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
-  .cart-origins { font-size: .75rem; line-height: 1.45; color: var(--color-muted); margin-top: .3rem; }
+  .cart-product-info .recipe-product-heading > strong { color: var(--color-brand); font-size: .9rem; }
+  .cart-product-amount { font-size: .875rem; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+  .cart-product-amount .store-evidence-link { display: block; margin-top: .25rem; font-size: .7rem; font-weight: 400; }
+  .cart-origins { font-size: .75rem; line-height: 1.35; color: var(--color-muted); margin-top: .15rem; }
   .cart-origins a:hover { text-decoration: underline; text-underline-offset: .15em; }
   .cart-product > form .recipe-icon-button { width: 1.7rem; height: 1.7rem; border: 0; background: transparent; }
-  .cart-notes { grid-column: 1 / -1; font-size: .8rem; }
-  .cart-notes summary { font-size: .75rem; font-weight: 400; }
-  .cart-notes p { margin-top: .5rem; }
   .cart-search-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  @media (min-width: 75rem) { .cart-products { grid-template-columns: repeat(3,minmax(0,1fr)); } }
-  @media (max-width: 24rem) { .cart-products { gap: .5rem; } .cart-product { padding: .65rem; gap: .4rem; } }
+  @media (max-width: 40rem) { .cart-product { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 1.7rem; gap: .5rem; padding: .5rem .7rem; } }
+  .cart-checkout-layout { display: grid; gap: 2rem; align-items: start; }
+  .cart-checkout-layout > :is(section,aside) { min-width: 0; }
+  .cart-sidebar #tiendas { margin-top: 0; }
+  .cart-sidebar h2 { font-size: 1.65rem; }
+  .cart-sidebar .store-brand-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; }
+  .cart-sidebar .store-brand-card { min-height: 94px; padding: .75rem .25rem; }
+  .cart-sidebar .store-preferences { padding: 1rem; }
+  .cart-sidebar .cart-search-footer .button { width: 100%; }
+  .cart-sidebar .cart-location { margin-top: .75rem; align-items: center; }
+  .cart-store-heading { display: flex; align-items: center; gap: .65rem; padding: .65rem .85rem; background: var(--color-tint); border-bottom: 1px solid var(--color-line); }
+  .cart-store-heading:first-child { border-radius: .85rem .85rem 0 0; }
+  .cart-store-heading img { width: 48px; height: 36px; object-fit: contain; }
+  .cart-store-heading h3 { font-size: 1.15rem; }
+  .cart-store-heading p { font-size: .65rem; color: var(--color-muted); margin-top: .1rem; }
+  .cart-purchase-check { accent-color: var(--color-brand); flex-shrink: 0; }
+  .cart-product.purchased .recipe-product-heading > strong { text-decoration: line-through; color: var(--color-muted); }
+  .cart-change-store { margin-top: .3rem; }
+  .cart-change-store summary { font-size: .7rem; font-weight: 400; }
+  .cart-change-store select { width: 100%; min-width: 0; font-size: .75rem; padding: .4rem; }
+  .cart-distribution-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+  .cart-distribution-actions > button { font-size: .8rem; }
+  @media (min-width: 70rem) { .cart-checkout-layout { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 1.5rem; } }
   .cart-location { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
   .cart-location p { align-self: center; }
   @media (min-width: 75rem) {

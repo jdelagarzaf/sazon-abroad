@@ -115,7 +115,7 @@ class CartTests(unittest.TestCase):
         page = self.client.get('/mi-carrito').get_data(as_text=True)
         self.assertIn('2 de 2 productos con evidencia', page)
         self.assertIn('1 tienda', page)
-        self.assertIn('Compra en Esselunga', page)
+        self.assertIn('<h3>Esselunga</h3>', page)
         self.assertEqual(self.carts.current(self.owner)['status'], 'ready')
         with patch('recipe_routes.StoreSearchService.search') as lookup:
             self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('sale'): 'esselunga'}).status_code, 303)
@@ -134,6 +134,41 @@ class CartTests(unittest.TestCase):
         self.assertEqual(result.status_code, 303)
         self.assertEqual(lookup.call_count, 9)
         self.assertIn('9 de 9 productos con evidencia', self.client.get('/mi-carrito').get_data(as_text=True))
+
+    def test_grouped_checkout_renders_each_product_once_and_manual_change_moves_it(self):
+        for name in ['pecorino romano', 'sale', 'riso']:
+            self.add(self.recipe(product=name))
+        cart = self.carts.current(self.owner)
+        cart['stores'] = {'requested': ['pecorino romano', 'sale', 'riso'], 'preferred': ['esselunga', 'penny'], 'errors': [],
+            'searches': [{'product': name, 'queried_at': '2026-11-26', 'results': [
+                {'url': f'https://www.{store}.it/p/{name.replace(" ", "-")}/12345678', 'title': name} for store in stores]}
+                for name, stores in [('pecorino romano', ['esselunga', 'penny']), ('sale', ['esselunga']), ('riso', [])]]}
+        self.carts.save(self.owner, cart, cart['revision'])
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        checkout = page.split('<ul class="cart-products">', 1)[1].split('</ul>', 1)[0]
+        self.assertEqual(checkout.count('class="cart-product"'), 3)
+        self.assertEqual(checkout.count('class="cart-store-heading"'), 2)
+        self.assertEqual(checkout.count('data-purchase-check='), 2)
+        self.assertIn('Sin tienda asignada', checkout)
+        self.assertIn('form="cart-distribution"', checkout)
+        self.assertEqual(checkout.count('class="cart-change-store"'), 1)
+        self.assertNotIn('Ver producto ↗', checkout)
+        self.assertIn('>pecorino romano</a></strong>', checkout)
+        self.assertIn('>sale</a></strong>', checkout)
+        self.assertIn('<strong>riso</strong>', checkout)
+        self.assertNotIn('store-purchase-lists', page)
+        self.assertNotIn('store-allocation-table', page)
+        with patch('recipe_routes.StoreSearchService.search') as lookup:
+            self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('pecorino romano'): 'penny'}).status_code, 303)
+            lookup.assert_not_called()
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        checkout = page.split('<ul class="cart-products">', 1)[1].split('</ul>', 1)[0]
+        self.assertEqual(checkout.count('class="cart-product"'), 3)
+        self.assertEqual(checkout.count('class="cart-store-heading"'), 3)
+        penny_group = checkout.split('<h3>PENNY</h3>', 1)[1].split('Sin tienda asignada', 1)[0]
+        self.assertIn('>pecorino romano</a></strong>', penny_group)
+        self.assertIn('href="https://www.penny.it/p/pecorino-romano/12345678"', penny_group)
+        self.assertNotIn('>sale</a></strong>', penny_group)
 
     def test_different_recipe_presentations_merge_with_visible_unique_origins(self):
         one, two = self.recipe('100 gr.'), self.recipe('0.2 kg', 'Pecorino Romano', 'Ensalada')
