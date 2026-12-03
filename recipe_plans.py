@@ -29,6 +29,9 @@ def resolve_ingredients(recipe, catalog, search_index):
             choice["to"]: {**available[choice["to"]], "amount": choice["amount"]}
             for choice in row.get("alternatives", []) if choice["to"] in available
         }
+        if row.get("recommended") and row["recommended"] not in alternatives:
+            # A rejected or context-incompatible choice cannot become a default.
+            row = {**row, "recommended": None}
         rows.append({
             **row,
             "name": row.get("label", ingredient["name_es"]),

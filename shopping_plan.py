@@ -9,7 +9,7 @@ def product_key(name):
     return sha256(name.encode("utf-8")).hexdigest()[:16]
 
 
-def purchase_plan(shopping, stored, retailers, pins=None):
+def purchase_plan(shopping, stored, retailers, pins=None, *, language="it"):
     pins = pins or {}
     requested = list(dict.fromkeys((stored or {}).get("requested", [])))
     requested = [name for name in requested if name in {item["name"] for item in shopping}]
@@ -21,7 +21,7 @@ def purchase_plan(shopping, stored, retailers, pins=None):
         if name not in candidates:
             continue
         for raw in search.get("results", []):
-            hit = commercial_result(raw, name, retailers)
+            hit = commercial_result(raw, name, retailers, language=language)
             if not hit:
                 continue
             hit["queried_at"] = search.get("queried_at", "")
@@ -40,7 +40,7 @@ def purchase_plan(shopping, stored, retailers, pins=None):
     coverable = [name for name in requested if eligible[name]]
     ids = sorted({store_id for name in coverable for store_id in eligible[name]})
     best = ()
-    # At most 8 configured retailers: enumerate stores, not product subsets.
+    # Enumerate retailer combinations since the cart can have many more products.
     for size in range(1, len(ids) + 1):
         choices = [combo for combo in combinations(ids, size) if all(set(combo) & eligible[name].keys() for name in coverable)]
         if choices:

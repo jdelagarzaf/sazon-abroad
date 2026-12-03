@@ -1,0 +1,57 @@
+{
+  "checked_on": "2026-12-02",
+  "products": {
+    "chile guajillo": [
+      {
+        "title": "Guajillo Secco Xatze",
+        "url": "https://www.mexsabores.com/es/product-page/guajillo-secco-xatze-shop"
+      }
+    ],
+    "chipotles adobo": [
+      {
+        "title": "Herdez Chipotles Intero in Salsa Adobo 198 g",
+        "url": "https://www.kathay.it/collections/italy/products/herdez-chipotles-intero-in-salsa-adobo"
+      }
+    ],
+    "tostadas de maíz": [
+      {
+        "title": "Tostadas de maíz La Morena 72 g",
+        "url": "https://www.mexsabores.com/es/product-page/tostadas-di-mais-la-morena-72-g"
+      }
+    ],
+    "tomatillos interi in scatola": [
+      {
+        "title": "Tomatillos Interi in Scatola Carey 380 g",
+        "url": "https://www.kathay.it/collections/nazionalita/products/tomatillos-interi-in-scatola-carey-380-g"
+      }
+    ],
+    "epazote fiocchi": [
+      {
+        "title": "Fiocchi di Epazote Terana",
+        "url": "https://www.mexsabores.com/es/product-page/fiocchi-di-epazote-terana-shop"
+      }
+    ],
+    "peperoncini piccanti freschi": [
+      {
+        "title": "Peperoncini Piccanti, 100 g",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Verdura-fresca/Pomodori-e-peperoni/Peperoncini-Piccanti%2C-100-g/p/47654"
+      }
+    ],
+    "primosale": [
+      {
+        "title": "Fattorie Osella Formaggio Fresco Primosale 125 g",
+        "url": "https://www.spesaonline.unes.it/u2/Latticini%2C-formaggi-e-uova/Formaggi-confezionati/Formaggi-molli/Fattorie%C2%A0Osella%C2%A0Linea%C2%A0Osella%C2%A0Formaggio%C2%A0Fresco%C2%A0Primosale%C2%A0125g/p/21098"
+      }
+    ],
+    "mais dolce cotto a vapore": [
+      {
+        "title": "Pannocchie di Mais Dolce cotte a Vapore 400 g Conad",
+        "url": "https://spesaonline.conad.it/p/conad-pannocchie-di-mais-dolce-cotte-a-vapore-400-g--D50006139"
+      },
+      {
+        "title": "Bianchi Mais Dolce Cotto a Vapore 450 g",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Zuppe-e-piatti-pronti/Verdura-cotta/Bianchi-Mais-Dolce-Cotto-a-Vapore-450-g/p/27213"
+      }
+    ]
+  }
+}

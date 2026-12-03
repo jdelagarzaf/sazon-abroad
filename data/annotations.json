@@ -211,6 +211,30 @@
     "agrovoc_jamaica": {
       "label": "FAO AGROVOC · Hibiscus sabdariffa",
       "url": "https://agrovoc.fao.org/browse/agrovoc/es/page/c_4035"
+    },
+    "parmalat_panna_acida": {
+      "label": "Parmalat - Panna acida",
+      "url": "https://www.parmalat.it/chef/prodotti/i-freschi-e-cremosi/panna-acida-180gr"
+    },
+    "nonnonanni_primosale": {
+      "label": "Nonno Nanni - Primosale",
+      "url": "https://www.nonnonanni.it/formaggio-nonno-nanni/primosale/"
+    },
+    "kathay_tomatillo": {
+      "label": "Kathay - Tomatillos enteros en conserva",
+      "url": "https://www.kathay.it/collections/nazionalita/products/tomatillos-interi-in-scatola-carey-380-g"
+    },
+    "mexsabores_epazote": {
+      "label": "MexSabores - Epazote culinario en hojuelas",
+      "url": "https://www.mexsabores.com/es/product-page/fiocchi-di-epazote-terana-shop"
+    },
+    "esselunga_chile_seco": {
+      "label": "Esselunga - Peperoncino calabrese secco",
+      "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/373600/delizie-di-calabria-peperoncino-calabrese-intero-piccante-secco-30-g"
+    },
+    "conad_mais_vapore": {
+      "label": "Conad - Pannocchie di mais dolce cotte a vapore",
+      "url": "https://spesaonline.conad.it/p/conad-pannocchie-di-mais-dolce-cotte-a-vapore-400-g--D50006139"
     }
   },
   "local_ingredients": {
@@ -237,8 +261,8 @@
       }
     },
     "tomatillo": {
-      "reference_it": "Physalis philadelphica",
-      "reference_kind": "scientific",
+      "reference_it": "tomatillo fresco",
+      "reference_kind": "descriptive",
       "properties": {
         "flavor": {
           "value": "Aporta una acidez fresca a las salsas.",
@@ -260,7 +284,10 @@
             "gob_tomatillo"
           ]
         }
-      }
+      },
+      "sources": [
+        "gob_tomatillo"
+      ]
     },
     "polenta": {
       "sources": [
@@ -292,8 +319,8 @@
       "sources": [
         "gob_epazote"
       ],
-      "reference_it": "Dysphania ambrosioides",
-      "reference_kind": "scientific",
+      "reference_it": "epazote fresco",
+      "reference_kind": "descriptive",
       "properties": {
         "flavor": {
           "value": "Hierba de aroma marcado que se usa para sazonar frijoles y guisos.",
@@ -627,8 +654,8 @@
         "gob_chipotle_adobo",
         "bayless_tinga"
       ],
-      "reference_it": "peperoncini chipotle in salsa adobo",
-      "reference_kind": "description",
+      "reference_it": "chipotle in salsa adobo",
+      "reference_kind": "descriptive",
       "properties": {
         "process": {
           "value": "Chile ahumado y cocido en salsa de adobo.",
@@ -642,8 +669,8 @@
       "sources": [
         "gob_tostadas"
       ],
-      "reference_it": "tortilla di mais croccante (tostada messicana)",
-      "reference_kind": "description",
+      "reference_it": "tostadas di mais",
+      "reference_kind": "descriptive",
       "properties": {
         "texture": {
           "value": "Tortilla rígida y crujiente que se usa como base para servir.",
@@ -657,8 +684,8 @@
       "sources": [
         "bayless_esquites"
       ],
-      "reference_it": "mais da granella fresco, raccolto allo stadio latteo",
-      "reference_kind": "description",
+      "reference_it": "chicchi di mais tenero fresco",
+      "reference_kind": "descriptive",
       "properties": {
         "texture": {
           "value": "Sus granos son más firmes y menos dulces que los del maíz dulce.",
@@ -779,6 +806,42 @@
       ],
       "reference_it": "brodo di pollo",
       "reference_kind": "description"
+    },
+    "tomatillo_conserva": {
+      "reference_it": "tomatillos interi in scatola",
+      "reference_kind": "descriptive",
+      "sources": [
+        "kathay_tomatillo"
+      ]
+    },
+    "epazote_seco": {
+      "reference_it": "epazote essiccato",
+      "reference_kind": "descriptive",
+      "sources": [
+        "mexsabores_epazote"
+      ]
+    },
+    "chile_picante_fresco": {
+      "reference_it": "peperoncini piccanti freschi",
+      "reference_kind": "descriptive",
+      "sources": [
+        "bayless_verdes",
+        "sep_milpa"
+      ]
+    },
+    "chile_picante_seco": {
+      "reference_it": "peperoncino secco",
+      "reference_kind": "descriptive",
+      "sources": [
+        "esselunga_chile_seco"
+      ]
+    },
+    "pechuga_pollo": {
+      "reference_it": "petto di pollo",
+      "reference_kind": "descriptive",
+      "sources": [
+        "bayless_tinga"
+      ]
     }
   },
   "relations": [
@@ -1303,9 +1366,10 @@
       "evidence": "direct",
       "sources": [
         "bayless_esquites",
-        "agrovoc_maiz_dulce"
+        "agrovoc_maiz_dulce",
+        "conad_mais_vapore"
       ],
-      "adaptation": "Usa maíz dulce fresco o congelado sin sazonar. Comprueba la textura antes porque se cuece más rápido."
+      "adaptation": "Usa maíz dulce fresco, congelado o precocido al vapor, sin sazonar. Desgrana las mazorcas y pesa los granos. Si ya están cocidos, añádelos al caldo cerca del final."
     },
     {
       "from": "chile_pasilla",
@@ -1341,6 +1405,132 @@
         "gob_tostadas"
       ],
       "adaptation": "Hornéala antes de montar la tinga y deja que se enfríe para que termine de quedar crujiente."
+    },
+    {
+      "from": "crema_mexicana",
+      "to": "crema_agria",
+      "type": "culinary_substitute",
+      "use": "terminar_chilaquiles",
+      "target_name_it": "Panna acida",
+      "target_name_es": "panna acida",
+      "context": "Terminar los chilaquiles al servir",
+      "reason": "Aporta cremosidad y acidez al servir los chilaquiles.",
+      "limitations": "Suele ser más espesa y ácida que la crema mexicana.",
+      "adaptation": "Añádela al servir. Si queda demasiado espesa, aligérala con un poco de leche.",
+      "sources": [
+        "bayless_totopos",
+        "parmalat_panna_acida"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "queso_fresco_mexicano",
+      "to": "primo_sale",
+      "type": "culinary_substitute",
+      "use": "terminar_chilaquiles",
+      "target_name_it": "Primosale di latte vaccino",
+      "target_name_es": "primosale de vaca",
+      "context": "Terminar los chilaquiles al servir",
+      "reason": "Es un queso fresco suave que se puede repartir sobre la salsa caliente.",
+      "limitations": "Puede resultar más compacto y menos quebradizo que el queso fresco mexicano.",
+      "adaptation": "Desmorónalo con los dedos o córtalo en trozos pequeños antes de servir.",
+      "sources": [
+        "sep_milpa",
+        "primosale_vaccino",
+        "nonnonanni_primosale"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "serrano",
+      "to": "chile_picante_fresco",
+      "type": "culinary_substitute",
+      "use": "chilaquiles",
+      "target_name_it": "Peperoncini piccanti freschi",
+      "target_name_es": "chile picante fresco",
+      "context": "Preparar chilaquiles",
+      "reason": "Un chile verde picante fresco aporta picor a la salsa cocida.",
+      "limitations": "La variedad y el picor cambian respecto al serrano.",
+      "adaptation": "Elige uno verde si lo hay, añade un trozo al licuar y ajusta al probar.",
+      "sources": [
+        "bayless_verdes",
+        "sep_milpa"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "tomatillo",
+      "to": "tomatillo_conserva",
+      "type": "culinary_substitute",
+      "use": "chilaquiles",
+      "target_name_it": "Tomatillos interi in scatola",
+      "target_name_es": "tomatillos en conserva",
+      "context": "Preparar chilaquiles",
+      "reason": "El tomatillo entero en conserva mantiene la acidez de la base de la salsa.",
+      "limitations": "El tomatillo en conserva es más blando y puede venir en líquido salado.",
+      "adaptation": "Escurre los tomatillos y licúalos directamente. Ajusta la sal al final.",
+      "sources": [
+        "bayless_verdes",
+        "kathay_tomatillo"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "epazote",
+      "to": "epazote_seco",
+      "type": "culinary_substitute",
+      "use": "esquites",
+      "target_name_it": "Epazote essiccato",
+      "target_name_es": "epazote seco",
+      "context": "Preparar esquites",
+      "reason": "Las hojas secas de epazote pueden aromatizar el caldo.",
+      "limitations": "El aroma se percibe distinto al de una ramita fresca.",
+      "adaptation": "Empieza con una pizca de hojuelas culinarias y retíralas con un saquito o colador.",
+      "sources": [
+        "bayless_esquites",
+        "mexsabores_epazote"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "chile_arbol",
+      "to": "chile_picante_seco",
+      "type": "culinary_substitute",
+      "use": "esquites",
+      "target_name_it": "Peperoncino secco",
+      "target_name_es": "chile picante seco",
+      "context": "Preparar esquites",
+      "reason": "Un chile picante seco molido puede sazonar el elote al servir.",
+      "limitations": "El picor y el sabor pueden diferir del chile de árbol.",
+      "adaptation": "Muele el chile y añade una pizca al servir. Ajusta al gusto.",
+      "sources": [
+        "bayless_esquites",
+        "esselunga_chile_seco"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
+    },
+    {
+      "from": "pollo_cocido",
+      "to": "pechuga_pollo",
+      "type": "culinary_substitute",
+      "use": "tinga",
+      "target_name_it": "Petto di pollo",
+      "target_name_es": "pechuga de pollo",
+      "context": "Sazonar la salsa de tinga",
+      "reason": "La pechuga cocida y deshebrada cumple la misma función en el guiso.",
+      "limitations": "El peso de la carne cambia durante la cocción.",
+      "adaptation": "Si la compras cruda, cuécela primero, deshébrala y mide los 450 g de pollo ya cocido.",
+      "sources": [
+        "bayless_tinga"
+      ],
+      "evidence": "inferred",
+      "verification": "source_supported"
     }
   ],
   "uses": {
@@ -1523,7 +1713,8 @@
       "label": "Preparar esquites",
       "aliases": [
         "esquites",
-        "elote en vaso"
+        "elote en vaso",
+        "esquites caldosos"
       ]
     },
     "sopa_azteca": {
@@ -1539,7 +1730,8 @@
       "aliases": [
         "base de tostada",
         "tostadas de tinga",
-        "base croccante"
+        "base croccante",
+        "tostadas de tinga de pollo"
       ]
     },
     "tinga": {

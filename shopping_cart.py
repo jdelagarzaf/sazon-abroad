@@ -96,7 +96,8 @@ def add_recipe(cart, recipe, row_id=None):
     for row in eligible:
         entry = deepcopy(row)
         entry.update(id=f"{recipe['id']}:{row['id']}", source_recipe_id=recipe["id"],
-                     source_row_id=row["id"], source_recipe_title=recipe["title"])
+                     source_row_id=row["id"], source_recipe_title=recipe["title"],
+                     source_catalog_recipe=recipe.get("source_recipe"))
         entries[entry["id"]] = entry
     if len(entries) > MAX_CART_ROWS:
         raise ValueError(f"El carrito admite hasta {MAX_CART_ROWS} ingredientes de recetas. Quita algunos antes de añadir más.")

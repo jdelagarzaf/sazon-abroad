@@ -11,9 +11,10 @@ from time import monotonic
 from jsonschema import Draft202012Validator, ValidationError
 
 from local_model import ModelError
+from recipe_plans import load_recipes
 from search import normalize
 
-PROMPT_VERSION = "culinary-v11"
+PROMPT_VERSION = "culinary-v12"
 
 
 def text_schema(limit, *, nullable=False):
@@ -51,11 +52,16 @@ Use your general culinary knowledge even when evidence is EMPTY; missing catalog
 NOT a reason to abstain. Such proposals will be labeled unverified. Without evidence, source_ids=[].
 original_name is the requested ingredient. local_name is the ORIGINAL ingredient's target-language
 name or search description, NEVER the name of a replacement. Different products go in alternatives.
+Use the common name shoppers see on labels. Preserve established loanwords such as tomatillo
+and epazote, with the needed form. Avoid scientific names when a culinary name exists.
 kind: same_ingredient for identity, descriptive for a search description, substitute when offering
 replacements, no_proposal only if you cannot identify or responsibly adapt the ingredient.
 If the query only names an ingredient, translate it: culinary_use=null, alternatives=[]. Never invent
 a recipe or preparation. Substitutes require a specific use given in the query or culinary_use input.
 Prefer one alternative, at most two. Give a brief reason, necessary adjustment and limitation.
+For a substitution request, prefer practical products sold in the destination country that work
+in the stated dish. A translation of a specialty ingredient is not a substitute. Keep distinctions
+such as fresh versus dried, whole versus ground, and cooking from raw versus buying cooked.
 clarification is ONLY an essential question blocking a proposal, otherwise JSON null (not a word
 meaning none). If clarification is not null, alternatives must be empty. For no_proposal,
 local_name=null and alternatives=[]. Use JSON null for absent optional fields, never empty text.
@@ -136,10 +142,20 @@ def local_evidence(context, catalog, index):
         candidates.sort(key=lambda item: len(normalize(item["name_es"])), reverse=True)
         candidates = candidates[:2]
     use = index.resolve_use(context.culinary_use) if context.culinary_use else lookup.use
+    requested_dish = normalize(context.culinary_use or lookup.context or "")
+    recipe = next((recipe for recipe in load_recipes() if normalize(recipe["title"]) == requested_dish), None) if requested_dish else None
+    recipe_rows = {row["id"]: row for row in recipe["ingredients"]} if recipe else {}
     rows, source_ids = [], set()
+    recommended = None
     for item in candidates:
         # Unrequested uses encourage a small model to invent a recipe or presentation.
-        relations = index.relations_for(item["id"], use)[:6] if use else []
+        recipe_row = recipe_rows.get(item["id"], {})
+        item_use = recipe_row.get("use") or use
+        relations = index.relations_for(item["id"], item_use)[:6] if item_use else []
+        if (len(candidates) == 1 and lookup.hits and lookup.hits[0].match == "exact"
+                and context.ui_language.casefold() == "es" and not context.preparation and not has_constraints(context)):
+            recommended = next((relation for relation in relations if relation["type"] == "culinary_substitute"
+                                and relation["to"] == recipe_row.get("recommended")), None)
         neutral_relations = [{
             "type": relation["type"], "use": relation["use"], "context": relation["context"],
             "local_name": relation["target_name_it"],
@@ -150,9 +166,9 @@ def local_evidence(context, catalog, index):
             "original_name": item["name_es"], "local_name": item.get("name_it"),
             "search_term": item.get("reference_it"), "note": item.get("note"),
             "properties": item.get("properties", {}), "source_ids": item.get("sources", []),
-            "substitution_gaps": {use: item["substitution_gaps"][use]}
-            if use and use in item.get("substitution_gaps", {}) else {},
-            "requested_use": use,
+            "substitution_gaps": {item_use: item["substitution_gaps"][item_use]}
+            if item_use and item_use in item.get("substitution_gaps", {}) else {},
+            "requested_use": item_use,
             "relations": neutral_relations,
         }
         rows.append(row)
@@ -165,13 +181,29 @@ def local_evidence(context, catalog, index):
             source_ids.update(relation.get("sources", []))
     sources = {key: catalog["sources"][key] for key in sorted(source_ids) if key in catalog["sources"]}
     evidence = {"ingredients": rows, "sources": sources}
+    if recommended:
+        evidence["recommended"] = recommended
     if (len(rows) == 1 and lookup.hits and lookup.hits[0].match == "exact"
             and not lookup.context and not context.culinary_use
-            and not context.preparation and not context.restrictions and rows[0]["local_name"]):
-        evidence["documented_identity"] = {
-            "original_name": rows[0]["original_name"], "local_name": rows[0]["local_name"],
-        }
+            and not context.preparation and not context.restrictions):
+        item = candidates[0]
+        term = rows[0]["local_name"]
+        if term or (item.get("reference_kind") == "descriptive" and rows[0]["search_term"]):
+            evidence["documented_identity"] = {"original_name": rows[0]["original_name"],
+                "local_name": term or rows[0]["search_term"], "kind": "same_ingredient" if term else "descriptive"}
     return evidence
+
+
+def catalog_adaptation(original_name, local_name, option, sources):
+    source_ids = option["sources"]
+    return {"model": "Catálogo culinario", "evidence_status": "catalog", "name_only": False,
+            "cached": False, "elapsed_seconds": 0, "prompt_version": PROMPT_VERSION,
+            "sources": {key: sources[key] for key in source_ids},
+            "result": {"original_name": original_name, "local_name": local_name, "kind": "substitute",
+                       "culinary_use": option["context"], "summary": option["reason"], "clarification": None,
+                       "source_ids": source_ids, "warnings": [], "alternatives": [{"local_name": option["target_name_it"],
+                           "reason": option["reason"], "adjustment": option.get("adaptation"),
+                           "limitation": option["limitations"], "source_ids": source_ids}]}}
 
 
 def validate_result(result, evidence):
@@ -183,7 +215,7 @@ def validate_result(result, evidence):
         identity = evidence.get("documented_identity")
         if identity and (
             result["original_name"] != identity["original_name"] or result["local_name"] != identity["local_name"]
-            or result["kind"] != "same_ingredient" or result["culinary_use"] is not None
+            or result["kind"] != identity["kind"] or result["culinary_use"] is not None
             or result["alternatives"] or result["warnings"] or result["clarification"] is not None
         ):
             raise ValueError("Una consulta de nombre documentado no debe inventar un uso ni cambiar su identidad.")
@@ -306,7 +338,7 @@ def generation_schema(evidence, *, constrain_documented=True):
             ids["maxItems"] = 0
     identity = evidence.get("documented_identity")
     if identity:
-        for field, value in {**identity, "kind": "same_ingredient", "culinary_use": None,
+        for field, value in {**identity, "culinary_use": None,
                              "clarification": None}.items():
             schema["properties"][field] = {"const": value}
         for field in ("warnings", "alternatives"):
@@ -356,6 +388,9 @@ class AdaptationService:
 
     def adapt(self, context, catalog, index, client):
         evidence = local_evidence(context, catalog, index)
+        if option := evidence.get("recommended"):
+            item = evidence["ingredients"][0]
+            return catalog_adaptation(item["original_name"], item["local_name"] or item["search_term"], option, evidence["sources"])
         model_evidence = {**evidence, "ingredients": [{
             **{key: value for key, value in item.items() if key != "relations"},
             "documented_substitutes": [r for r in item["relations"] if r["type"] == "culinary_substitute"],
@@ -412,7 +447,12 @@ class AdaptationService:
             messages = [{"role": "user", "content":
                 f"Translate the {source_language} word {json.dumps(context.query, ensure_ascii=False)} "
                 f"into {names_language}. Output only the translation."}]
-        raw_result = client.generate(messages, None if plain_name else schema)
+        identity = evidence.get("documented_identity")
+        catalog_name = literal and identity is not None and identity["kind"] == "descriptive"
+        if catalog_name:
+            raw_result = {"local_name": identity["local_name"]}
+        else:
+            raw_result = client.generate(messages, None if plain_name else schema)
         if plain_name:
             if not isinstance(raw_result, str):
                 raise ModelError("invalid_response", "El modelo no devolvió un nombre local válido.")
@@ -430,7 +470,7 @@ class AdaptationService:
             original_name = evidence.get("documented_identity", {}).get("original_name", context.query)
             raw_result = {
                 "original_name": original_name, "local_name": local_name,
-                "kind": ("same_ingredient" if evidence.get("documented_identity") else "descriptive") if local_name else "no_proposal",
+                "kind": (identity["kind"] if identity else "descriptive") if local_name else "no_proposal",
                 "culinary_use": None, "summary": f"{original_name} → {local_name}" if local_name else original_name,
                 "clarification": None, "warnings": [], "alternatives": [],
                 "source_ids": evidence["ingredients"][0]["source_ids"][:8] if evidence.get("documented_identity") else [],
@@ -445,9 +485,9 @@ class AdaptationService:
             cited.update(row["source_ids"])
         response = {
             "result": result, "sources": {key: evidence["sources"][key] for key in sorted(cited)},
-            "model": client.settings.model, "prompt_version": PROMPT_VERSION,
+            "model": "Catálogo culinario" if catalog_name else client.settings.model, "prompt_version": PROMPT_VERSION,
             "elapsed_seconds": round(monotonic() - started, 2),
-            "evidence_status": "generated_unverified", "cached": False,
+            "evidence_status": "catalog" if catalog_name else "generated_unverified", "cached": False,
             "name_only": literal,
         }
         with self.lock:

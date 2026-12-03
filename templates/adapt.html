@@ -57,7 +57,7 @@
       {% if result.culinary_use %}<p class="text-sm"><strong>Uso:</strong> {{ result.culinary_use }}</p>{% endif %}
       {% if result.clarification %}<p class="notice"><strong>Para continuar:</strong> {{ result.clarification }}</p>{% endif %}
       {% for warning in result.warnings %}<p class="notice text-sm"><strong>Ten en cuenta:</strong> {{ warning }}</p>{% endfor %}
-      <p class="text-sm text-muted">Propuesta de IA local · pendiente de verificación culinaria.</p>
+      <p class="text-sm text-muted">{{ 'Propuesta del catálogo culinario' if adaptation.evidence_status == 'catalog' else 'Propuesta de IA local · pendiente de verificación culinaria' }}.</p>
       {% if not adaptation.name_only %}
         <details class="find-disclosure details-divider"><summary>Ver resumen de la adaptación</summary><p class="pt-2">{{ result.summary }}</p></details>
       {% endif %}

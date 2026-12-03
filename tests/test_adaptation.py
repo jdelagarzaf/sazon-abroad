@@ -59,6 +59,21 @@ class AdaptationTests(unittest.TestCase):
         self.assertTrue(result["name_only"])
         self.assertEqual(result["evidence_status"], "generated_unverified")
 
+    def test_culinary_names_and_recipe_specific_local_substitutes_use_the_catalog(self):
+        for original, label in [("Tomatillo", "tomatillo fresco"), ("Physalis philadelphica", "tomatillo fresco"),
+                                ("Dysphania ambrosioides", "epazote fresco")]:
+            result = self.adapt(replace(self.context, query=original))["result"]
+            self.assertEqual(result["local_name"], label)
+            self.assertEqual(result["alternatives"], [])
+        for original, substitute in [("Crema mexicana", "Panna acida"), ("Queso fresco mexicano", "Primosale di latte vaccino"),
+                                     ("Tomatillo", "Tomatillos interi in scatola"), ("Chile serrano", "Peperoncini piccanti freschi")]:
+            with self.subTest(original=original):
+                response = self.adapt(replace(self.context, query=original, culinary_use="Chilaquiles verdes"))
+                self.assertEqual(response["evidence_status"], "catalog")
+                self.assertEqual(response["result"]["alternatives"][0]["local_name"], substitute)
+                self.assertTrue(response["result"]["alternatives"][0]["adjustment"])
+        self.client.generate.assert_not_called()
+
     def test_cache_isolated_by_country_use_restrictions_model_and_evidence(self):
         first = self.adapt()
         self.assertFalse(first["cached"])

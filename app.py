@@ -162,7 +162,7 @@ def recipes_page():
     selection = {}
     if italy:
         for row in rows:
-            target = request.args.get(f"choice_{row['id']}")
+            target = request.args.get(f"choice_{row['id']}", row.get("recommended"))
             if target in row["choices"]:
                 selection[row["id"]] = target
     shopping, steps = make_plan(recipe, rows, selection)

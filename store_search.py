@@ -16,7 +16,10 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, ProxyHandler, build_opener
 
 from local_model import NoRedirects
-from retailers import BLOCKED_DOMAINS, RETAILERS, blocked_domain, domain_matches
+from retailers import BLOCKED_DOMAINS, blocked_domain, domain_matches, retail_names
+
+
+ONLINE_SHOPPING = {"it": "spesa online", "es": "supermercado online", "de": "Lebensmittel online", "fr": "courses en ligne"}
 
 
 class StoreSearchError(Exception):
@@ -53,7 +56,8 @@ class TavilySearch:
     def search(self, query, domains=None):
         if not self.api_key or self.api_key == "PEGA_TU_CLAVE_AQUI":
             raise StoreSearchError("Falta TAVILY_API_KEY. Sigue docs/comercios.md y reinicia la aplicación.")
-        payload = {"query": query, "topic": "general", "search_depth": "basic", "max_results": 8,
+        max_results = 16 if domains else 8
+        payload = {"query": query, "topic": "general", "search_depth": "basic", "max_results": max_results,
                    "auto_parameters": False, "include_answer": False, "include_raw_content": False,
                    "include_images": False}
         if domains:
@@ -72,7 +76,7 @@ class TavilySearch:
             if not isinstance(data, dict) or not isinstance(data.get("results"), list):
                 raise ValueError()
             results, seen = [], set()
-            for row in data["results"][:8]:
+            for row in data["results"][:max_results]:
                 if not isinstance(row, dict) or not public_url(row.get("url")):
                     continue
                 url = row["url"]
@@ -127,18 +131,19 @@ class StoreSearchService:
         query = f'{product.strip()} {verb} {city.strip()} {country.strip()}'
         domains = sorted(set(domains or []))
         if domains:
-            # Product catalogs are national: requiring the city hides valid pages.
-            # Retailer alternatives guide ranking; include_domains enforces scope.
-            shops = list(dict.fromkeys(next((store["name"] for store in RETAILERS
-                if any(domain_matches(domain, known) for known in store["domains"])), domain) for domain in domains))
-            query = f'{json.dumps(product.strip(), ensure_ascii=False)} ({" OR ".join(shops)})'
+            # The domain filter already scopes the query. Store names and the city
+            # can outweigh the product on national catalogs, especially for staples.
+            names = retail_names(product, language)
+            term = names[0] if names else " ".join(product.split())
+            query = f'{term} {ONLINE_SHOPPING.get(language.casefold(), "groceries online")}'
         cache_scope = [query.casefold(), domains, city.strip().casefold(), country.strip().casefold(), language]
-        key = sha256(("tavily-commercial-v4:" + json.dumps(cache_scope, ensure_ascii=False)).encode()).hexdigest()
+        version = "tavily-commercial-v5:" if domains else "tavily-commercial-v4:"
+        key = sha256((version + json.dumps(cache_scope, ensure_ascii=False)).encode()).hexdigest()
         now = time.time()
         with self.connect() as db:
             row = db.execute("SELECT stamp,data FROM cache WHERE key=?", (key,)).fetchone()
         if row and now - row[0] < 86400:
-            return {**json.loads(row[1]), "cached": True}
+            return {**json.loads(row[1]), "product": product, "cached": True}
         provider = provider or TavilySearch()
         if isinstance(provider, TavilySearch) and (not provider.api_key or provider.api_key == "PEGA_TU_CLAVE_AQUI"):
             raise StoreSearchError("Falta TAVILY_API_KEY. Sigue docs/comercios.md y reinicia la aplicación.")

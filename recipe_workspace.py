@@ -13,7 +13,8 @@ import sqlite3
 from threading import BoundedSemaphore
 from uuid import uuid4
 
-from adaptation import AdaptationRequest
+from adaptation import AdaptationRequest, catalog_adaptation
+from recipe_plans import load_recipes, resolve_ingredients
 from search import normalize
 
 ROOT = Path(__file__).resolve().parent
@@ -217,13 +218,52 @@ def translate_draft(draft, service, catalog, index, client, progress=lambda *_: 
     return draft
 
 
+def catalog_recommendations(draft, catalog, index):
+    context = draft["context"]
+    if (context.get("restrictions") or context["target_language"].casefold() != "it"
+            or normalize(context["destination_country"]) not in {"italia", "italy", "it"}):
+        return {}
+    recipes = {recipe["id"]: recipe for recipe in load_recipes()}
+    # Older cart snapshots have the source title but no catalog recipe ID.
+    by_title = {normalize(recipe["title"]): recipe["id"] for recipe in recipes.values()}
+    options_by_recipe = {}
+    recommendations = {}
+    for row in draft["rows"]:
+        if not row.get("imported") or row.get("manual") or row.get("selected_name") or row.get("import_origin"):
+            continue
+        recipe_id = (draft.get("source_recipe") or row.get("source_catalog_recipe")
+                     or by_title.get(normalize(row.get("source_recipe_title", ""))))
+        recipe = recipes.get(recipe_id)
+        if not recipe or normalize(row.get("use", "")) != normalize(recipe["title"]) or row.get("preparation"):
+            continue
+        if recipe_id not in options_by_recipe:
+            options_by_recipe[recipe_id] = {normalize(source["name"]): source for source in resolve_ingredients(recipe, catalog, index)
+                                            if source.get("recommended")}
+        source = options_by_recipe[recipe_id].get(normalize(row["name"]))
+        if source:
+            option = source["choices"][source["recommended"]]
+            recommendations[row["id"]] = {**option, "original_local": source["italian"],
+                                           "amount": option["amount"] if row["amount"] == source["amount"] else ""}
+    return recommendations
+
+
+def apply_catalog_option(row, option, catalog):
+    target = option["target_name_it"]
+    response = catalog_adaptation(row["name"], option["original_local"], option, catalog["sources"])
+    row.update(local_name=option["original_local"], translation=response, adaptation=response,
+               selected_name=target, selected_index=0, selected_amount=option["amount"])
+
+
 def propose_draft(draft, service, catalog, index, client, progress=lambda *_: None, row_ids=None):
     """Generate ranked proposals; an actual substitute never inherits original quantity."""
     targets = [row for row in draft["rows"] if row_ids is None or row["id"] in row_ids]
+    recommended = catalog_recommendations(draft, catalog, index)
     for number, row in enumerate(targets, 1):
         progress(f"Generando {number} de {len(targets)}: {row['name']}")
-        query = f"¿Qué uso en vez de {row['name']} para {row['use']}?" if row.get("use") else row["name"]
-        context = AdaptationRequest.from_mapping({**draft["context"], "query": query,
+        if option := recommended.get(row["id"]):
+            apply_catalog_option(row, option, catalog)
+            continue
+        context = AdaptationRequest.from_mapping({**draft["context"], "query": row["name"],
             "culinary_use": row.get("use", ""), "preparation": row.get("preparation", "")})
         response = service.adapt(context, catalog, index, client)
         result = response["result"]

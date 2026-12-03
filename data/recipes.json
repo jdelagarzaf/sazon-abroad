@@ -193,7 +193,15 @@
       },
       {
         "id": "tomatillo",
-        "amount": "600 g"
+        "amount": "600 g",
+        "use": "chilaquiles",
+        "recommended": "tomatillo_conserva",
+        "alternatives": [
+          {
+            "to": "tomatillo_conserva",
+            "amount": "600 g de tomatillos escurridos"
+          }
+        ]
       },
       {
         "id": "serrano",
@@ -201,10 +209,15 @@
         "use": "chilaquiles",
         "alternatives": [
           {
+            "to": "chile_picante_fresco",
+            "amount": "1 chile fresco, empieza con un trozo"
+          },
+          {
             "to": "jalapeno",
             "amount": "1 pieza para empezar"
           }
-        ]
+        ],
+        "recommended": "chile_picante_fresco"
       },
       {
         "id": "cebolla",
@@ -236,10 +249,15 @@
         "use": "terminar_chilaquiles",
         "alternatives": [
           {
+            "to": "crema_agria",
+            "amount": "80 ml"
+          },
+          {
             "to": "creme_fraiche",
             "amount": "80 ml"
           }
-        ]
+        ],
+        "recommended": "crema_agria"
       },
       {
         "id": "queso_fresco_mexicano",
@@ -247,10 +265,15 @@
         "use": "terminar_chilaquiles",
         "alternatives": [
           {
+            "to": "primo_sale",
+            "amount": "80 g de primosale de vaca"
+          },
+          {
             "to": "feta",
             "amount": "60–80 g, al gusto"
           }
-        ]
+        ],
+        "recommended": "primo_sale"
       }
     ],
     "steps": [
@@ -265,12 +288,27 @@
         ]
       },
       {
-        "text": "Quita la cáscara de los tomatillos y enjuágalos. Cuécelos con los serranos en agua hasta que se ablanden. Escurre y licúa con la cebolla, el ajo y hasta 120 ml de agua. Sazona y deja hervir suavemente unos minutos.",
+        "text": "Quita la cáscara de los tomatillos, enjuágalos y cuécelos en agua hasta que se ablanden. Escúrrelos.",
+        "changes": [
+          {
+            "from": "tomatillo",
+            "to": "tomatillo_conserva",
+            "text": "Escurre los tomatillos en conserva. Ya están cocidos y puedes licuarlos directamente."
+          }
+        ]
+      },
+      {
+        "text": "Cuece los serranos en agua hasta que se ablanden y escúrrelos. Licúa el chile con los tomatillos, la cebolla, el ajo y hasta 120 ml de agua. Sazona y deja hervir suavemente unos minutos.",
         "changes": [
           {
             "from": "serrano",
             "to": "jalapeno",
-            "text": "Quita la cáscara de los tomatillos y enjuágalos. Cuécelos con un jalapeño en agua hasta que se ablanden. Escurre y licúa con la cebolla, el ajo y hasta 120 ml de agua. Prueba el picor, sazona y deja hervir suavemente unos minutos."
+            "text": "Cuece un jalapeño y escúrrelo. Licúalo con los tomatillos, la cebolla, el ajo y hasta 120 ml de agua. Prueba el picor, sazona y deja hervir suavemente unos minutos."
+          },
+          {
+            "from": "serrano",
+            "to": "chile_picante_fresco",
+            "text": "Cuece el chile fresco y escúrrelo. Licúa un trozo con los tomatillos, la cebolla, el ajo y hasta 120 ml de agua. Prueba el picor, sazona y deja hervir suavemente unos minutos."
           }
         ]
       },
@@ -527,13 +565,22 @@
         "alternatives": [
           {
             "to": "maiz_dulce",
-            "amount": "500 g de maíz dulce fresco o congelado"
+            "amount": "500 g de granos frescos, congelados o precocidos al vapor"
           }
-        ]
+        ],
+        "recommended": "maiz_dulce"
       },
       {
         "id": "epazote",
-        "amount": "1 ramita fresca"
+        "amount": "1 ramita fresca",
+        "use": "esquites",
+        "recommended": "epazote_seco",
+        "alternatives": [
+          {
+            "to": "epazote_seco",
+            "amount": "1 pizca de epazote seco"
+          }
+        ]
       },
       {
         "id": "agua",
@@ -569,17 +616,35 @@
       },
       {
         "id": "chile_arbol",
-        "amount": "1 chile seco, molido, al gusto"
+        "amount": "1 chile seco, molido, al gusto",
+        "use": "esquites",
+        "recommended": "chile_picante_seco",
+        "alternatives": [
+          {
+            "to": "chile_picante_seco",
+            "amount": "Una pizca, al gusto"
+          }
+        ]
       }
     ],
     "steps": [
+      {
+        "text": "Ten lista la ramita de epazote para aromatizar el agua de cocción.",
+        "changes": [
+          {
+            "from": "epazote",
+            "to": "epazote_seco",
+            "text": "Pon una pizca de epazote seco en un saquito de especias para retirarlo antes de servir."
+          }
+        ]
+      },
       {
         "text": "Cubre el elote con el agua. Añade la ramita de epazote y cuece a hervor suave hasta que el grano esté tierno, unos 25–30 minutos según el elote.",
         "changes": [
           {
             "from": "elote_tierno",
             "to": "maiz_dulce",
-            "text": "Añade el maíz dulce y el epazote al agua. Empieza a comprobar la textura a los 8 minutos de hervor suave y retira cuando esté tierno."
+            "text": "Aromatiza el agua con el epazote. Para maíz fresco o congelado, añade los granos y comprueba la textura a partir de los 8 minutos. Si están precocidos al vapor, añádelos al caldo cerca del final para calentarlos."
           }
         ]
       },
@@ -636,7 +701,15 @@
       },
       {
         "id": "pollo_cocido",
-        "amount": "450 g, deshebrado"
+        "amount": "450 g, deshebrado",
+        "use": "tinga",
+        "recommended": "pechuga_pollo",
+        "alternatives": [
+          {
+            "to": "pechuga_pollo",
+            "amount": "Pechuga suficiente para obtener 450 g de pollo cocido"
+          }
+        ]
       },
       {
         "id": "jitomate",
@@ -676,6 +749,16 @@
             "from": "tostada_maiz",
             "to": "tortilla_maiz",
             "text": "Hornea las tortillas a 190 °C en una sola capa y voltéalas a mitad de cocción. Retíralas cuando queden rígidas y doradas, normalmente tras 10–15 minutos. Enfríalas en una rejilla."
+          }
+        ]
+      },
+      {
+        "text": "Ten listo el pollo cocido y deshebrado.",
+        "changes": [
+          {
+            "from": "pollo_cocido",
+            "to": "pechuga_pollo",
+            "text": "Cuece la pechuga, deshébrala y separa 450 g de carne cocida para incorporarla a la salsa."
           }
         ]
       },

@@ -292,7 +292,7 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertIn('edit=', response.location)
         self.assertEqual(adapt.call_count, 1)
         context = adapt.call_args.args[0]
-        self.assertEqual((context.query, context.culinary_use, context.preparation), ("¿Qué uso en vez de Colinabo fresco para sopa?", "sopa", "fresco"))
+        self.assertEqual((context.query, context.culinary_use, context.preparation), ("Colinabo fresco", "sopa", "fresco"))
         current = self.get()
         self.assertEqual(current["rows"][0]["amount"], "300 g")
         self.assertEqual(current["rows"][1], draft["rows"][1])

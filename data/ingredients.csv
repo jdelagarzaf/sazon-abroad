@@ -16,7 +16,7 @@ frijol_negro,Frijol negro,frijoles negros|caraota,Q15062992,fagiolo nero,fagioli
 garbanzo,Garbanzo,garbanzos,Q81375,ceci,cece,Legumbres,México,
 chile_poblano,Chile poblano,poblano,Q897746,,Poblano|Ancho Poblano,Chiles y pimientos,México,Wikidata identifica el cultivar. Si la receta pide poblano fresco comprueba la presentación antes de comprarlo.
 morron,Chile morrón,pimiento morrón|morrón,Q1548030,peperone,peperone dolce|peperone verde,Chiles y pimientos,México,Para el sustituto del poblano elige específicamente un morrón verde.
-tomatillo,Tomatillo,tomate verde|tomate de cáscara|miltomate,Q622525,,,Verduras,México,
+tomatillo,Tomatillo,tomate verde|tomate de cáscara|miltomate,Q622525,,Physalis philadelphica,Verduras,México,
 masa_harina,Masa harina,harina de maíz nixtamalizada|harina nixtamalizada,,,,Granos y harinas,México,Para tortillas busca que el envase indique maíz nixtamalizado.
 polenta,Polenta,,Q131607,,,Granos y harinas,Italia,En el comercio también se usa «polenta» para la harina o mezcla destinada a preparar el plato.
 harina_maiz,Harina de maíz,harina común de maíz,Q110184114,farina di mais,farina di granoturco,Granos y harinas,Italia,La harina de maíz común puede venderse molida en distintos grosores.
@@ -26,7 +26,7 @@ habanero,Chile habanero,habanero,Q764375,habanero,,Chiles y pimientos,México,
 guajillo,Chile guajillo,guajillo,Q5613350,,peperoncino guajillo,Chiles y pimientos,México,El guajillo se usa seco. La fuente de Wikidata identifica el cultivar mirasol.
 nopal,Nopales,nopal|nopalitos|penca de nopal,Q3367716,,pale di fico d'india|cladodi di opuntia,Verduras,México,Busca pencas tiernas comestibles. La tuna es el fruto.
 jicama,Jícama,,Q517283,,,Verduras,México,
-epazote,Epazote,paico,Q640032,,,Hierbas y especias,México,Hierba usada como condimento en frijoles de olla y otros guisos.
+epazote,Epazote,paico,Q640032,,Dysphania ambrosioides,Hierbas y especias,México,Hierba usada como condimento en frijoles de olla y otros guisos.
 oregano_mexicano,Orégano mexicano,,Q1761719,,,Hierbas y especias,México,Esta ficha se refiere a Lippia graveolens.
 maiz,Maíz,,Q11575,mais,granoturco|granturco,Granos y harinas,México,Comprueba si la receta pide grano fresco o seco.
 tortilla_maiz,Tortilla de maíz,tortillas de maíz,Q15660894,tortilla,tortillas|tortilla di mais,Granos y harinas,México,Si el envase solo dice tortilla comprueba que sea de maíz.
@@ -91,4 +91,9 @@ mayonesa,Mayonesa,,Q167893,maionese,,Condimentos,México,
 cafe_molido,Café molido,café,,,,Básicos de cocina,México,
 azucar_blanca,Azúcar blanca,azúcar blanca granulada,,,,Condimentos,México,
 pollo_cocido,Pollo cocido,pollo cocido deshebrado,,,,Carnes,México,"Para la tinga, parte de carne ya cocida y deshébrala."
+tomatillo_conserva,Tomatillo en conserva,tomatillo enlatado,,,tomatillo in scatola,Conservas,México,
+epazote_seco,Epazote seco,epazote en hojuelas,,,fiocchi di epazote,Hierbas y especias,México,
+chile_picante_fresco,Chile picante fresco,peperoncino fresco,,,peperoncini freschi,Chiles y pimientos,Italia,
+chile_picante_seco,Chile picante seco,chile seco italiano,,,peperoncino essiccato,Chiles y pimientos,Italia,
+pechuga_pollo,Pechuga de pollo,pechuga,,,petto di pollo fresco,Carnes,Italia,
 caldo_pollo,Caldo de pollo,,,,,Básicos de cocina,México,

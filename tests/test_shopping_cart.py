@@ -122,6 +122,58 @@ class CartTests(unittest.TestCase):
             self.assertEqual(self.post(action='reset_store_plan').status_code, 303)
             lookup.assert_not_called()
 
+    def test_existing_cart_can_apply_a_culinary_option_and_find_a_specialty_listing(self):
+        response = self.client.post('/mi-receta/importar', data={'csrf': self.csrf, 'recipe': 'chilaquiles_verdes'})
+        recipe = DraftStore(self.path).get(self.owner, response.location.rsplit('/', 1)[-1])
+        tomato = next(row for row in recipe['rows'] if row['name'] == 'Tomatillo')
+        self.add(recipe, tomato['id'])
+        cart = self.carts.current(self.owner)
+        self.assertIn('Usar Tomatillos interi in scatola en el carrito', self.client.get('/mi-carrito').get_data(as_text=True))
+        self.assertEqual(self.post(action='catalog_option', item=cart_item_key(cart_items(cart)[0])).status_code, 303)
+        updated = self.carts.current(self.owner)
+        self.assertEqual(cart_items(updated)[0]['amount'], '600 g de tomatillos escurridos')
+        self.assertIn('Escurre los tomatillos y licúalos directamente. Ajusta la sal al final.', cart_items(updated)[0]['notes'])
+        self.assertEqual(DraftStore(self.path).get(self.owner, recipe['id'])['revision'], recipe['revision'])
+
+        def search(product, _city, _country, _language, domains):
+            return {'product': product, 'query': product, 'cached': True, 'queried_at': '2026-12-02', 'results': []}
+        with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), patch('recipe_routes.StoreSearchService.search', side_effect=search) as lookup:
+            self.assertEqual(self.post(action='stores', preferences_form='1', retailers=['esselunga']).status_code, 303)
+            self.assertEqual(lookup.call_count, 1)
+            self.assertIn('0 de 1 productos con evidencia', self.client.get('/mi-carrito').get_data(as_text=True))
+            self.assertEqual(self.post(action='stores', preferences_form='1', retailers=['esselunga'], allow_other='1').status_code, 303)
+            self.assertEqual(lookup.call_args.kwargs['domains'], ['kathay.it', 'mexsabores.com'])
+        checkout = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('1 de 1 productos con evidencia', checkout)
+        self.assertIn('kathay.it/collections/nazionalita/products/tomatillos-interi-in-scatola-carey-380-g', checkout)
+
+    def test_preferred_store_search_covers_staples_before_spending_budget_on_fallback(self):
+        self.add(self.recipe(product='epazote', title='Esquites caldosos'))
+        self.add(self.recipe(product='sale da cucina', title='Esquites caldosos'))
+        self.add(self.recipe(product='sale da cucina', title='Chilaquiles verdes'))
+        self.add(self.recipe(product='olio di semi dal gusto neutro', title='Tostadas de tinga de pollo'))
+        salt_url = 'https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/371021/smart-sale-marino-alimentare-fino-1000-g'
+        oil_url = 'https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/353141/smart-olio-di-semi-di-girasole-1-l'
+        results = {
+            'sale fino spesa online': [{'url': salt_url, 'title': 'Smart Sale marino alimentare fino 1000 g'}],
+            'olio di semi di girasole spesa online': [{'url': oil_url, 'title': 'Smart Olio di semi di girasole 1 L'}],
+        }
+        def search(query, domains):
+            self.assertEqual(domains, ['esselunga.it', 'lidl.it', 'penny.it'])
+            return results.get(query, [])
+        with patch.dict('os.environ', {'TAVILY_API_KEY': 'test-only', 'SAZON_SEARCH_DAILY_LIMIT': '3'}), \
+             patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), \
+             patch('store_search.TavilySearch.search', side_effect=search) as lookup:
+            self.assertEqual(self.post(action='stores').status_code, 303)
+        self.assertEqual([call.args[0] for call in lookup.call_args_list], [
+            'epazote spesa online', 'sale fino spesa online', 'olio di semi di girasole spesa online'])
+        cart = self.carts.current(self.owner)
+        self.assertEqual(cart['stores']['errors'][0]['product'], 'epazote')
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('2 de 3 productos con evidencia', page)
+        self.assertIn(f'href="{salt_url}"', page)
+        self.assertIn(f'href="{oil_url}"', page)
+
     def test_cart_search_accepts_more_than_eight_products(self):
         names = [f'prodotto{i}' for i in range(9)]
         for name in names:

@@ -49,30 +49,72 @@ class CommercialFilterTests(unittest.TestCase):
         self.assertIsNone(commercial_result(hit("Cioccolato al latte", "conad"), "latte", RETAILERS))
         self.assertIsNone(commercial_result(hit("Esselunga Pizza 4 formaggi", "esselunga"), "pecorino romano", RETAILERS))
 
-    def test_scoped_query_names_store_alternatives_without_requiring_city(self):
+    def test_scoped_query_uses_commercial_terms_without_requiring_city_or_chain_names(self):
         with tempfile.TemporaryDirectory() as directory:
             service = StoreSearchService(Path(directory) / "cache.sqlite")
             provider = Mock()
             provider.search.return_value = []
             result = service.search("pecorino romano", "Milano", "Italia", provider=provider,
                                     domains=["penny.it", "esselunga.it", "lidl.it"])
-            self.assertEqual(result["query"], '"pecorino romano" (Esselunga OR Lidl OR PENNY)')
-            self.assertNotIn("Milano", result["query"])
+            self.assertEqual(result["query"], "pecorino romano spesa online")
             self.assertEqual(provider.search.call_args.kwargs["domains"], ["esselunga.it", "lidl.it", "penny.it"])
             self.assertTrue(service.search("pecorino romano", "Milano", "Italia", provider=provider,
                                          domains=["esselunga.it", "lidl.it", "penny.it"])["cached"])
             self.assertFalse(service.search("pecorino romano", "Roma", "Italia", provider=provider,
                                           domains=["esselunga.it", "lidl.it", "penny.it"])["cached"])
 
-    def test_query_deduplicates_shop_domains_and_supports_custom_country(self):
+    def test_query_keeps_distinct_shop_domains_and_adapts_to_the_target_language(self):
         with tempfile.TemporaryDirectory() as directory:
             service = StoreSearchService(Path(directory) / "cache.sqlite")
             provider = Mock()
             provider.search.return_value = []
-            result = service.search("pecorino romano", "Milano", "Italia", provider=provider, domains=["coop.it", "coopshop.it"])
-            self.assertEqual(result["query"], '"pecorino romano" (Coop)')
-            result = service.search("rice", "Berlin", "Alemania", provider=provider, domains=["shop.example.de"])
-            self.assertEqual(result["query"], '"rice" (shop.example.de)')
+            service.search("pecorino romano", "Milano", "Italia", provider=provider, domains=["coop.it", "coopshop.it", "coop.it"])
+            self.assertEqual(provider.search.call_args.kwargs["domains"], ["coop.it", "coopshop.it"])
+            result = service.search("Reis", "Berlin", "Alemania", "de", provider=provider, domains=["shop.example.de"])
+            self.assertEqual(result["query"], "Reis Lebensmittel online")
+
+    def test_staple_queries_use_shelf_names_and_cache_preserves_the_cart_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = StoreSearchService(Path(directory) / "cache.sqlite")
+            provider = Mock()
+            provider.search.return_value = []
+            options = {"provider": provider, "domains": ["esselunga.it"]}
+            salt = service.search("Sale da cucina", "Milano", "Italia", **options)
+            oil = service.search("Olio di semi dal gusto neutro", "Milano", "Italia", **options)
+            same_query = service.search("sale fino", "Milano", "Italia", **options)
+            self.assertEqual(salt["query"], "sale fino spesa online")
+            self.assertEqual(oil["query"], "olio di semi di girasole spesa online")
+            self.assertEqual(salt["product"], "Sale da cucina")
+            self.assertEqual(same_query["product"], "sale fino")
+            self.assertTrue(same_query["cached"])
+            self.assertEqual(provider.search.call_count, 2)
+
+    def test_staple_aliases_match_actual_product_titles_and_slugs(self):
+        examples = [
+            ("sale da cucina", "Smart Sale marino alimentare fino 1000 g", "/commerce/nav/supermercato/store/prodotto/371021/smart-sale-marino-alimentare-fino-1000-g"),
+            ("olio di semi dal gusto neutro", "Esselunga Spesa Online", "/commerce/nav/supermercato/store/prodotto/353141/smart-olio-di-semi-di-girasole-1-l"),
+            ("limetta", "Lime confezionati 400 g - Esselunga Spesa Online", "/commerce/nav/supermercato/store/prodotto/761261/lime-confezionati"),
+        ]
+        for product, title, path in examples:
+            with self.subTest(product=product):
+                result = commercial_result(hit(title, "esselunga", path), product, RETAILERS)
+                self.assertEqual(result["evidence_type"], "product_page")
+                self.assertEqual(result["stock"], "Desconocido")
+
+    def test_retail_aliases_do_not_match_prepared_foods_or_the_wrong_form(self):
+        examples = [
+            ("sale da cucina", "Sale marino alimentare grosso"),
+            ("sale da cucina", "Cracker senza sale fino"),
+            ("olio di semi dal gusto neutro", "Tonno all'olio di semi di girasole"),
+            ("olio di semi dal gusto neutro", "Carciofi in olio di semi di girasole"),
+            ("olio di semi dal gusto neutro", "Olio extra vergine di oliva"),
+            ("limetta", "Sprite Lemon Lime slim PET 1,5 L"),
+            ("limetta", "Limette per unghie"),
+            ("tortilla di mais croccante (tostada messicana)", "Tortilla chips di mais"),
+        ]
+        for product, title in examples:
+            with self.subTest(product=product, title=title):
+                self.assertIsNone(commercial_result(hit(title, "esselunga"), product, RETAILERS))
 
     def test_host_boundary_social_recipe_locator_and_product_mismatch(self):
         valid = hit("mozzarella", "esselunga")
@@ -111,6 +153,7 @@ class CommercialFilterTests(unittest.TestCase):
         payload = json.loads(opener.open.call_args.args[0].data)
         self.assertEqual(payload["include_domains"], ["esselunga.it"])
         self.assertEqual(payload["include_domains_mode"], "restrict")
+        self.assertEqual(payload["max_results"], 16)
         self.assertEqual(len(rows), 1)
 
     def test_cache_separates_store_scope(self):
