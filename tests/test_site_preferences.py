@@ -97,7 +97,13 @@ class SitePreferencesTests(unittest.TestCase):
         carts.save(identity, cart, cart["revision"])
 
         self.save_settings(language="es", origin_country="United States", destination_country="Germany", city="Berlin")
-        page = self.client.get(saved.location).get_data(as_text=True)
+        with (
+            patch("recipe_routes.jobs.submit", side_effect=lambda job: job()),
+            patch("recipe_routes.translate_steps", return_value=["Ralla el queso."]) as translate,
+        ):
+            page = self.client.get(saved.location).get_data(as_text=True)
+        self.assertEqual(translate.call_args.args[:2], (["Grattugia il formaggio."], "es"))
+        self.assertIn("Ralla el queso.", page)
         for content in ("Pasta al pomodoro", "Parmigiano Reggiano", "100 g", "Grattugia il formaggio.", "Berlin"):
             self.assertIn(content, page)
         self.assertNotIn('name="destination_country"', page)

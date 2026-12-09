@@ -156,11 +156,9 @@ def find():
     web_requested = not saved_recipes or request.args.get("web") == "1"
     web_recipes, web_error, google_url = [], None, None
     if web_requested:
-        language = interface_language()
-        recipe_word = {"en": "recipe", "es": "receta", "it": "ricetta"}[language]
-        google_url = "https://www.google.com/search?" + urlencode({"q": f"{query} {recipe_word}"})
+        google_url = "https://www.google.com/search?" + urlencode({"q": query})
         try:
-            results = search_web_recipes(query, app.config.get("SEARCH_DB"), language=language)
+            results = search_web_recipes(query, app.config.get("SEARCH_DB"))
             signer = web_recipe_signature()
             matched = {card["key"] for card in saved_recipes}
             for card in results:

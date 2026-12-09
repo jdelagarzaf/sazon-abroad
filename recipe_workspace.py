@@ -168,6 +168,7 @@ class DraftStore:
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         try:
+            db.execute("PRAGMA foreign_keys=ON")
             with db:
                 yield db
         finally:

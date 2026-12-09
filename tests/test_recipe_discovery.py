@@ -3,14 +3,14 @@ import socket
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from app import app, recipe_image_signature, web_recipe_signature
 from tests.site_client import spanish_client
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_routes import web_draft_id
 from recipe_workspace import DraftStore, extract_recipe
-from store_search import StoreSearchError, StoreSearchService
+from store_search import StoreSearchError, StoreSearchService, WebSearchCache
 from web_recipe import WebRecipeError, public_addresses, read_recipe
 
 
@@ -22,6 +22,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             "TESTING": True, "RECIPE_DB": Path(directory) / "recipes.sqlite", "SEARCH_DB": self.search_db,
         }))
         self.client = spanish_client()
+        self.enterContext(patch("recipe_routes.step_translation", return_value={}))
 
     def csrf(self):
         with self.client.session_transaction() as session:
@@ -74,7 +75,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertNotIn("Duplicado", first)
             self.assertNotIn("Enlace inválido", first)
             self.client.get("/busqueda?q=Mole+poblano")
-            provider.assert_called_once_with("mole poblano ingredientes preparación receta", commercial=False)
+            provider.assert_called_once_with("mole poblano", commercial=False)
             with self.assertRaises(StoreSearchError):
                 StoreSearchService(self.search_db).search("mozzarella", "Milano", "Italia", provider=Mock())
         form = {
@@ -128,6 +129,49 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertNotIn(title, app.test_client().get("/").get_data(as_text=True))
         self.client.post("/recetas/guardadas", data={**form, "action": "remove"})
         self.assertNotIn(title, self.client.get("/").get_data(as_text=True))
+
+    def test_recipe_discovery_shares_multilingual_results_across_interface_languages(self):
+        results = [
+            {"url": "https://example.com/enchiladas-verdes", "title": "Enchiladas verdes con pollo",
+             "domain": "example.com", "snippet": "Receta mexicana con salsa verde."},
+            {"url": "https://example.com/chicken-enchiladas", "title": "Chicken Enchiladas",
+             "domain": "example.com", "snippet": "A recipe for chicken enchiladas."},
+        ]
+        with patch.dict("os.environ", {"TAVILY_API_KEY": "fixture-key", "SAZON_SEARCH_DAILY_LIMIT": "3"}):
+            cache = WebSearchCache(self.search_db)
+            old_query = "enchiladas ingredients instructions recipe"
+            old_provider = Mock()
+            old_provider.search.return_value = []
+            cache.cached_search("tavily-recipe-v3:en:" + old_query, old_query, old_provider)
+            provider = self.enterContext(patch("store_search.TavilySearch.search", side_effect=[[], results]))
+            for language in ("en", "es", "it"):
+                with self.client.session_transaction() as session:
+                    session["preferences"] = {"language": language}
+                page = self.client.get("/busqueda?q=enchiladas")
+                self.assertEqual(page.status_code, 200)
+                html = page.get_data(as_text=True)
+                self.assertIn(f'<html lang="{language}">', html)
+                for result in results:
+                    self.assertIn(result["title"], html)
+            self.assertEqual(provider.call_args_list, [
+                call("enchiladas", commercial=False),
+                call("enchiladas (receta OR recipe OR recette OR Rezept OR ricetta OR receita)", commercial=False),
+            ])
+
+    def test_web_search_preserves_the_original_script_and_recipe_terms(self):
+        with patch.dict("os.environ", {"TAVILY_API_KEY": "fixture-key"}), patch(
+            "store_search.TavilySearch.search", return_value=[
+                {"url": "https://example.jp/nikujaga", "title": "肉じゃがの作り方", "domain": "example.jp", "snippet": ""},
+            ],
+        ) as provider:
+            page = app.test_client().get("/busqueda", query_string={"q": "肉じゃが 作り方"})
+        provider.assert_called_once_with("肉じゃが 作り方", commercial=False)
+        self.assertIn("肉じゃがの作り方", page.get_data(as_text=True))
+
+    def test_google_fallback_preserves_the_original_query(self):
+        with patch("app.search_web_recipes", return_value=[]):
+            page = app.test_client().get("/busqueda?q=enchiladas")
+        self.assertIn('href="https://www.google.com/search?q=enchiladas"', page.get_data(as_text=True))
 
     def test_existing_web_bookmark_can_be_imported_or_pasted_when_source_is_unavailable(self):
         url = "https://example.com/recetas/tacos"

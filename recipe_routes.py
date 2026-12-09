@@ -15,6 +15,7 @@ from ingredient_views import get_catalog
 from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
+from recipe_steps import StepTranslations, translate_steps
 from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH, apply_catalog_option, catalog_recommendations,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
 from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search
@@ -240,6 +241,43 @@ def add_source_steps(draft, steps):
         draft["steps"].append(step)
 
 
+def step_translation(draft, *, schedule=False, retry=False):
+    language = interface_language()
+    source_language = (draft.get("source_web") or {}).get("language")
+    if not any(step.strip() for step in draft["steps"]) or (
+        source_language == language and not draft.get("steps_edited")
+    ):
+        return {}
+    translations = StepTranslations(store(), draft, language)
+    if schedule and (draft["status"] != "working" or retry):
+        ticket = translations.claim(jobs.instance, retry=retry)
+        if ticket:
+            log = current_app.logger
+
+            def run():
+                try:
+                    steps = translate_steps(translations.steps, language, OllamaClient(ModelSettings.from_env()))
+                    outcome = {"status": "ready", "steps": steps}
+                except ModelError as error:
+                    outcome = {"status": "failed", "error": str(error)}
+                except Exception:
+                    log.exception("Recipe step translation failed")
+                    outcome = {"status": "failed", "error": "No se pudieron traducir los pasos."}
+                translations.finish(ticket, outcome)
+
+            try:
+                jobs.submit(run)
+            except ValueError as error:
+                translations.finish(ticket, {"status": "failed", "error": str(error)})
+    return translations.read(jobs.instance)
+
+
+def edit_steps(draft, raw):
+    steps = bounded(raw, MAX_STEPS_LENGTH, "pasos").splitlines()
+    if steps != draft["steps"]:
+        draft.update(steps=steps, steps_edited=True)
+
+
 def recipe_use(title, cuisine):
     return (f"{title} · {cuisine}" if cuisine else title)[:160]
 
@@ -320,6 +358,8 @@ def refresh_saved_web_details(draft):
         source = fetch_web_recipe(url)
         if not data["steps"]:
             add_source_steps(data, source.get("steps", []))
+            if source.get("language"):
+                data["source_web"]["language"] = source["language"]
         if bookmark and data["title"] == bookmark["title"][:120]:
             before = recipe_use(data["title"], data.get("source_cuisine"))
             data["title"] = source["title"] or dish_title(data["title"]) or data["title"]
@@ -399,7 +439,7 @@ def edit(draft_id):
                             invalidate_row(row)
                     updated["context"] = new_context
                 elif action == "steps":
-                    updated["steps"] = bounded(request.form.get("steps", ""), MAX_STEPS_LENGTH, "pasos").splitlines()
+                    edit_steps(updated, request.form.get("steps", ""))
                 elif action in {"row_add", "row_add_generate"}:
                     if len(updated["rows"]) >= max_rows:
                         raise ValueError(f"El máximo es {max_rows} ingredientes.")
@@ -438,7 +478,8 @@ def edit(draft_id):
                 new_context["query"] = ""
                 context_changed = any(value != draft["context"].get(key) for key, value in new_context.items() if key != "city")
                 updated["context"] = new_context
-                updated["steps"] = bounded(request.form.get("steps", "\n".join(draft["steps"])), MAX_STEPS_LENGTH, "pasos").splitlines()
+                if "steps" in request.form:
+                    edit_steps(updated, request.form["steps"])
                 for row in updated["rows"]:
                     before = (row["name"], row["amount"], row.get("use", ""), row.get("preparation", ""))
                     for key, limit in (("name", 160), ("amount", 100), ("use", 160), ("preparation", 160)):
@@ -535,10 +576,21 @@ def edit(draft_id):
                 error = "El ingrediente se guardó, pero no se pudo generar: " + error
             modal_values = request.form if dialog_id else None
     catalog, index = get_catalog()
+    translation = step_translation(draft, schedule=request.method == "GET")
     return render_template("recipe_workspace.html", draft=draft, shopping=shopping_list(draft), error=error,
                            ingredient_notes=ingredient_notes, dialog_id=dialog_id, modal_values=modal_values,
                            catalog_options=catalog_recommendations(draft, catalog, index),
-                           manual_search=manual_search), 400 if error else 200
+                           manual_search=manual_search, step_translation=translation), 400 if error else 200
+
+
+@workspace.route("/mi-receta/<draft_id>/pasos/traduccion", methods=["GET", "POST"])
+def step_translation_status(draft_id):
+    if request.method == "POST":
+        check_csrf()
+        step_translation(get_draft(draft_id), schedule=True, retry=True)
+        return redirect(url_for("workspace.edit", draft_id=draft_id, _anchor="steps-heading"), code=303)
+    state = step_translation(get_draft(draft_id))
+    return {"status": state.get("status", "ready")}, {"Cache-Control": "no-store"}
 
 
 

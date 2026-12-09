@@ -15,6 +15,7 @@ from shopping_plan import product_key
 class CartTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.enterContext(patch("recipe_routes.step_translation", return_value={}))
         self.path = str(Path(self.temp.name) / "recipes.sqlite")
         app.config.update(TESTING=True, RECIPE_DB=self.path, SEARCH_DB=str(Path(self.temp.name) / "stores.sqlite"))
         self.client = spanish_client()

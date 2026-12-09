@@ -32,26 +32,29 @@ def web_recipe_key(url):
     return "web:" + sha256(canonical.encode()).hexdigest()
 
 
-def search_web_recipes(query, path=None, *, language="es"):
+def search_web_recipes(query, path=None):
     query = " ".join(query.split())
-    terms = {"en": "ingredients instructions recipe", "es": "ingredientes preparación receta",
-             "it": "ingredienti preparazione ricetta"}[language]
-    provider_query = f"{query} {terms}"
-    cache_key = f"tavily-recipe-v2:{query.casefold()}" if language == "es" else f"tavily-recipe-v3:{language}:{query.casefold()}"
-    response = WebSearchCache(path).cached_search(cache_key, provider_query, TavilySearch(), commercial=False)
-    results = {}
-    for hit in response["results"]:
-        url = hit["url"]
-        if not public_url(url):
-            continue
-        title = " ".join(hit["title"].split())
-        key = web_recipe_key(url)
-        results.setdefault(key, {
-            "key": key, "url": url, "domain": hit["domain"], "title": title or hit["domain"],
-            "description": " ".join(hit["snippet"].split())[:360],
-            "photo_url": recipe_image(hit.get("images")),
-        })
-    return list(results.values())
+    cache, provider = WebSearchCache(path), TavilySearch()
+    # Give the search engine the original text first, including its script and recipe terms.
+    fallback = f"{query} (receta OR recipe OR recette OR Rezept OR ricetta OR receita)"
+    for provider_query in (query, fallback):
+        response = cache.cached_search(f"tavily-recipe-v5:{provider_query.casefold()}",
+                                       provider_query, provider, commercial=False)
+        results = {}
+        for hit in response["results"]:
+            url = hit["url"]
+            if not public_url(url):
+                continue
+            title = " ".join(hit["title"].split())
+            key = web_recipe_key(url)
+            results.setdefault(key, {
+                "key": key, "url": url, "domain": hit["domain"], "title": title or hit["domain"],
+                "description": " ".join(hit["snippet"].split())[:360],
+                "photo_url": recipe_image(hit.get("images")),
+            })
+        if results:
+            return list(results.values())
+    return []
 
 
 class RecipeBookmarks:

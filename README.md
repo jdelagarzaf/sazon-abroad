@@ -24,7 +24,7 @@ Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) 
 
 En **Recipes** puedes abrir las recetas web que guardaste en este navegador. Revisa cantidades, consulta nombres locales y sustituciones con IA, y prepara una lista que agrupa cantidades compatibles. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
 
-Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. La interfaz empieza en inglés y también está disponible en español e italiano. Los títulos, ingredientes e instrucciones de las recetas importadas conservan el texto original. En el carrito puedes elegir comercios del catálogo italiano o introducir dominios de comercios de otros países.
+Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Los títulos y los nombres de los ingredientes se conservan. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En el carrito puedes elegir comercios del catálogo italiano o introducir dominios de comercios de otros países.
 
 La búsqueda web de comercios está preparada para **Tavily**, con caché y límites de uso. Para activarla solo hace falta añadir `TAVILY_API_KEY` a `.env` y reiniciar. La [guía de activación gratuita y opción para estudiantes](docs/comercios.md) explica cómo obtenerla. Los resultados son enlaces candidatos, con stock y envío por comprobar; todavía no hay una consulta real validada con una clave de este proyecto.
 

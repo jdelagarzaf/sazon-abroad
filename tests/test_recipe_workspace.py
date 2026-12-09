@@ -67,6 +67,7 @@ class RecipeDataTests(unittest.TestCase):
 class RecipeRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.enterContext(patch("recipe_routes.step_translation", return_value={}))
         app.config.update(TESTING=True, RECIPE_DB=str(Path(self.temp.name) / "recipes.sqlite"),
                           SEARCH_DB=str(Path(self.temp.name) / "search.sqlite"))
         self.previous_service = app.extensions["adaptation_service"]

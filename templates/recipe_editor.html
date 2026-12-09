@@ -38,9 +38,26 @@
   </table></div>
   {% if draft.rows|selectattr('translation')|list or draft.rows|selectattr('adaptation')|list %}<p class="text-xs text-muted mt-3">{{ _("Las notas de cada ingrediente muestran los ajustes de su propuesta.") }}</p>{% endif %}
 </section>
-<section class="recipe-directions" aria-labelledby="steps-heading"><div class="recipe-section-heading"><h2 id="steps-heading">{{ _("Pasos originales") }}</h2><button type="button" class="recipe-icon-button" data-open-dialog="recipe-steps" aria-label="{{ _("Editar pasos originales") }}" title="{{ _("Editar pasos") }}" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button></div>
+<section class="recipe-directions" aria-labelledby="steps-heading"><div class="recipe-section-heading"><h2 id="steps-heading">{{ _("Preparación") }}</h2><button type="button" class="recipe-icon-button" data-open-dialog="recipe-steps" aria-label="{{ _("Editar pasos originales") }}" title="{{ _("Editar pasos") }}" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button></div>
   {% if draft.steps %}
-    <ol class="recipe-steps mt-4">{% for step in draft.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    {% if step_translation.status == 'working' %}
+      <p {% if not working %}id="job-progress"{% endif %} class="mt-4 text-sm text-muted" role="status">{{ _("Traduciendo los pasos…") }}</p>
+      {% if not working %}
+        <script src="{{ url_for('static', filename='recipe-job.js') }}" defer data-status-url="{{ url_for('workspace.step_translation_status', draft_id=draft.id) }}" data-waiting="{{ _("Traduciendo los pasos…") }}" data-retry="{{ _("No pudimos consultar el estado. Reintentando…") }}"></script>
+      {% endif %}
+    {% elif step_translation.status == 'failed' %}
+      <form class="notice mt-4 space-y-2 text-sm" method="post" action="{{ url_for('workspace.step_translation_status', draft_id=draft.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <p>{{ _("No se pudieron traducir los pasos.") }} {% if step_translation.error and step_translation.error != "No se pudieron traducir los pasos." %}{{ _(step_translation.error) }}{% endif %}</p>
+        <button class="recipe-secondary-button" type="submit">{{ _("Reintentar traducción") }}</button>
+      </form>
+    {% endif %}
+    <ol class="recipe-steps mt-4">{% for step in step_translation.steps or draft.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    {% if step_translation.steps and step_translation.steps != draft.steps %}
+      <details class="find-disclosure mt-4"><summary>{{ _("Ver pasos originales") }}</summary>
+        <ol class="recipe-steps mt-4">{% for step in draft.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+      </details>
+    {% endif %}
   {% elif not draft.source_web %}
     <ol class="recipe-steps mt-4"><li class="text-muted">{{ _("Aún no se han añadido pasos.") }}</li></ol>
   {% endif %}
