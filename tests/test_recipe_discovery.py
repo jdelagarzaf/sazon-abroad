@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from app import app, recipe_image_signature
+from app import app, recipe_image_signature, web_recipe_signature
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_workspace import DraftStore
 from store_search import StoreSearchError, StoreSearchService
@@ -87,7 +87,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
              "image": {"@type": "ImageObject", "contentUrl": "/photos/mole-original.jpg"},
              "recipeYield": ["4", "4 raciones"], "recipeIngredient": ["200 g de jitomate", "2 o 3 dientes de ajo", "Cebolla, 75 g"]}]}
             </script></html>''', url)
-        with patch("recipe_routes.fetch_web_recipe", return_value=document) as fetch:
+        with patch("recipe_routes.fetch_web_recipe", return_value=document) as fetch, patch("recipe_routes.jobs.submit") as submit:
             recipe = self.client.post("/recetas/guardadas", data=form)
             self.assertEqual(recipe.status_code, 303)
             self.assertIn("Expires=", recipe.headers["Set-Cookie"])
@@ -109,6 +109,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertEqual(self.client.post("/recetas/guardadas", data=form).location, recipe.location)
             self.assertIn("250 g", self.client.get(recipe.location).get_data(as_text=True))
             fetch.assert_called_once_with(url)
+            submit.assert_not_called()
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
             home = self.client.get("/").get_data(as_text=True)
             self.assertIn(f'src="{source_photo}"', home)
@@ -161,9 +162,12 @@ class RecipeDiscoveryTests(unittest.TestCase):
               <p>1. Mezcla todos los ingredientes en una olla y cocina a fuego lento.</p>
             </article>
         """
-        with patch("web_recipe.fetch_html", return_value=html):
+        with patch("web_recipe.fetch_html", return_value=html), \
+                patch("recipe_routes.jobs.submit", side_effect=ValueError("Cola llena.")):
             page = self.client.get(f"/mi-receta/web/{key}", follow_redirects=True)
-        self.assertIn('id="ingredients-heading"', page.get_data(as_text=True))
+        page_html = page.get_data(as_text=True)
+        self.assertIn('id="ingredients-heading"', page_html)
+        self.assertIn("Cola llena.", page_html)
         draft_id = page.request.path.rsplit("/", 1)[-1]
         draft = DraftStore(app.config["RECIPE_DB"]).get(identity, draft_id)
         self.assertEqual(draft["source_yield"], "2 personas")
@@ -180,35 +184,47 @@ class RecipeDiscoveryTests(unittest.TestCase):
         self.assertEqual(source["language"], "it")
         self.assertEqual(source["ingredients"], ["200 g di pasta", "2 spicchi d'aglio"])
 
-    def test_imported_recipe_can_use_a_substitute_with_its_own_amount(self):
+    def test_bookmark_proposes_pending_ingredients_once_and_preserves_original_amounts(self):
         url = "https://example.com/recetas/salsa"
         key = web_recipe_key(url)
         database_path = app.config["RECIPE_DB"]
-        identity = "web-recipe-owner"
+        self.client.get("/mi-receta/nueva")
         with self.client.session_transaction() as session:
-            session["recipe_owner"] = identity
-        RecipeBookmarks(database_path).save(identity, key, {
+            identity, csrf = session["recipe_owner"], session["recipe_csrf"]
+        token = web_recipe_signature().dumps({
             "key": key, "title": "Salsa", "url": url, "domain": "example.com",
         })
-        entry = f"/mi-receta/web/{key}"
-        self.client.get(entry + "?manual=1")
-        csrf = self.csrf()
-        recipe = self.client.post(entry, data={"csrf": csrf, "raw": "30 g de chile guajillo"})
-        draft_id = recipe.location.rsplit("/", 1)[-1]
-        database = DraftStore(database_path)
-        draft = database.get(identity, draft_id)
-        row_id = draft["rows"][0]["id"]
+        form = {"csrf": csrf, "key": key, "token": token, "action": "save"}
+        source = {
+            "title": "Salsa", "ingredients": ["30 g de chile guajillo", "50 g de cebolla"],
+            "language": "es", "yield": "",
+        }
         proposal = {"model": "Test", "sources": {}, "result": {
             "kind": "substitute", "local_name": "guajillo",
             "alternatives": [{"local_name": "peperoncino secco"}, {"local_name": "peperoncino dolce"}],
         }}
-        with patch("recipe_routes.jobs.submit", side_effect=lambda run: run()), \
-                patch.object(app.extensions["adaptation_service"], "adapt", return_value=proposal):
-            generated = self.client.post(recipe.location, data={
-                "csrf": csrf, "action": "row_regenerate", "row": row_id, "revision": draft["revision"],
-            })
-        self.assertEqual(generated.status_code, 303)
+        with patch("recipe_routes.fetch_web_recipe", return_value=source), patch("recipe_routes.jobs.submit") as submit, \
+                patch.object(app.extensions["adaptation_service"], "adapt", return_value=proposal) as adapt:
+            recipe = self.client.post("/recetas/guardadas", data=form)
+            self.assertEqual(recipe.status_code, 303)
+            self.assertEqual(self.client.get(recipe.location + "/estado").json["status"], "working")
+            self.assertIn("job-progress", self.client.get(recipe.location).get_data(as_text=True))
+            self.assertEqual(self.client.get(f"/mi-receta/web/{key}").location, recipe.location)
+            self.assertEqual(self.client.post("/recetas/guardadas", data=form).location, recipe.location)
+            submit.assert_called_once()
+            adapt.assert_not_called()
+            submit.call_args.args[0]()
+            adapt.assert_called_once()
+            self.assertEqual(adapt.call_args.args[0].query, "chile guajillo")
+            self.assertEqual(adapt.call_args.args[0].culinary_use, "Salsa")
+        draft_id = recipe.location.rsplit("/", 1)[-1]
+        database = DraftStore(database_path)
         draft = database.get(identity, draft_id)
+        row, known = draft["rows"]
+        row_id = row["id"]
+        self.assertEqual(draft["status"], "ready")
+        self.assertEqual((row["amount"], row["selected_amount"]), ("30 g", ""))
+        self.assertEqual((known["local_name"], known["amount"]), ("cipolla", "50 g"))
         selected = self.client.post(recipe.location, data={
             "csrf": csrf, "action": "row_save", "row": row_id, "revision": draft["revision"],
             "proposal": "alternative:1", "sub_amount": "20 g",

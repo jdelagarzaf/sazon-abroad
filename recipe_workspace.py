@@ -169,18 +169,22 @@ class DraftStore:
         finally:
             db.close()
 
-    def create(self, owner, draft, *, draft_id=None):
+    def create(self, owner, draft):
+        draft, _ = self.create_once(owner, draft, uuid4().hex)
+        return draft
+
+    def create_once(self, owner, draft, draft_id):
         draft = deepcopy(draft)
-        draft.update(id=draft_id or uuid4().hex, revision=0)
+        draft.update(id=draft_id, revision=0)
         with self.connect() as db:
             inserted = db.execute(f"INSERT INTO {self.table} VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING",
                                   (draft["id"], owner, 0, json.dumps(draft, ensure_ascii=False))).rowcount
             if inserted:
-                return draft
+                return draft, True
             row = db.execute(f"SELECT data FROM {self.table} WHERE id=? AND owner=?", (draft["id"], owner)).fetchone()
         if not row:
             raise ValueError("No se pudo guardar el borrador de receta.")
-        return json.loads(row[0])
+        return json.loads(row[0]), False
 
     def get(self, owner, draft_id):
         with self.connect() as db:

@@ -110,8 +110,8 @@ def start_job(draft, function, kind="model", database=None):
             database.save(identity, current, current["revision"])
     try:
         jobs.submit(run)
-    except ValueError:
-        draft.update(status="editable", progress="")
+    except ValueError as exc:
+        draft.update(status="editable", progress="", error=str(exc))
         database.save(identity, draft, draft["revision"])
         raise
 
@@ -202,7 +202,7 @@ def save_web_draft(database, identity, recipe, raw, title, *, language="", servi
     context = draft["context"]
     if cuisine and not normalize(cuisine).startswith("mexican"):
         context["origin_country"] = "Sin especificar"
-    _, index = get_catalog()
+    catalog, index = get_catalog()
     for row in draft["rows"]:
         row["use"] = (f'{draft["title"]} · {cuisine}' if cuisine else draft["title"])[:160]
         if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
@@ -212,7 +212,20 @@ def save_web_draft(database, identity, recipe, raw, title, *, language="", servi
             if len(lookup.hits) == 1:
                 row["local_name"] = lookup.hits[0].ingredient.get("name_it") or ""
     draft_id = web_draft_id(identity, recipe["key"])
-    database.create(identity, draft, draft_id=draft_id)
+    draft, created = database.create_once(identity, draft, draft_id)
+    pending = {row["id"] for row in draft["rows"] if not row.get("local_name")}
+    if created and pending:
+        service = current_app.extensions["adaptation_service"]
+
+        def generate(data, progress):
+            client = OllamaClient(ModelSettings.from_env())
+            return propose_draft(data, service, catalog, index, client, progress, pending)
+
+        try:
+            start_job(draft, generate, database=database)
+        except ValueError:
+            # The recipe is already saved. The editor shows any queue error for a manual retry.
+            pass
     return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
 
 

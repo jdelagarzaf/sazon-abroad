@@ -83,7 +83,7 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 
 El buscador de **Inicio** consulta tus recetas guardadas y el catálogo de ingredientes. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. Tavily usa la misma `TAVILY_API_KEY`, caché de 24 horas y límite diario que la búsqueda de comercios. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa **Guardar y adaptar** para importar ingredientes y cantidades al editor. Allí puedes ajustar cantidades, proponer sustitutos y añadir los productos al carrito para buscar tiendas. La preparación original sigue enlazada. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
+En un resultado web, pulsa **Guardar y adaptar** para importar ingredientes y cantidades al editor. La IA local busca en segundo plano un término equivalente o un sustituto para los ingredientes pendientes. En el editor puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. La preparación original sigue enlazada. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
 
 ## Fotos de los ingredientes
 
