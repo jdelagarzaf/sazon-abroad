@@ -27,7 +27,15 @@ UNITS = {"g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1), "gramos": ("g", 1),
          "cucharadita": ("cdta", 1), "cucharaditas": ("cdta", 1), "cdta": ("cdta", 1),
          "pieza": ("pieza", 1), "piezas": ("pieza", 1)}
 NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?|[½¼¾])"
-LINE = re.compile(rf"^({NUMBER})(?:\s+([^\s]+))?\s+(.+)$")
+AMOUNT = rf"{NUMBER}(?:\s*(?:[–-]|\b(?:a|o|to|or)\b)\s*{NUMBER})?"
+LINE = re.compile(rf"^({AMOUNT})(?:\s+([^\s]+))?\s+(.+)$", re.I)
+LINE_END = re.compile(rf"^(.+?)[\s,:]+({AMOUNT})\s*([^\s]+)$", re.I)
+INGREDIENT_UNITS = UNITS.keys() | {
+    "diente", "dientes", "rodaja", "rodajas", "pizca", "pizcas", "manojo", "manojos",
+    "lata", "latas", "hoja", "hojas", "grano", "granos", "rama", "ramas",
+    "cup", "cups", "tbsp", "tsp", "tablespoon", "tablespoons", "teaspoon", "teaspoons",
+    "oz", "lb", "lbs", "clove", "cloves", "cucchiaio", "cucchiai", "cucchiaino", "cucchiaini",
+}
 
 
 def split_line(line):
@@ -36,16 +44,20 @@ def split_line(line):
     qualifier = re.fullmatch(r"(.+?)\s+(al gusto|cantidad necesaria)", line, flags=re.I)
     if qualifier:
         return {"name": qualifier[1], "amount": qualifier[2]}
+    line = re.sub(r"^(\d+(?:[.,]\d+)?)(?=(?:kg|g|ml|l)\s)", r"\1 ", line, flags=re.I)
     match = LINE.match(line)
     if not match:
+        suffix = LINE_END.match(line)
+        if suffix and normalize(suffix[3]) in INGREDIENT_UNITS:
+            return {"name": suffix[1], "amount": f"{suffix[2]} {suffix[3]}"}
         return {"name": line, "amount": ""}
     number, unit, rest = match.groups()
-    if normalize(unit or "") in UNITS:
+    if normalize(unit or "") in INGREDIENT_UNITS:
         return {"name": re.sub(r"^de\s+", "", rest, flags=re.I), "amount": f"{number} {unit}"}
     return {"name": f"{unit or ''} {rest}".strip(), "amount": number}
 
 
-def extract_recipe(raw):
+def extract_recipe(raw, *, max_rows=MAX_ROWS):
     """Parse a pasted ingredients block. No quantities or steps are generated."""
     if not isinstance(raw, str) or not raw.strip() or len(raw) > 6000:
         raise ValueError("Pega una receta de entre 1 y 6000 caracteres.")
@@ -66,8 +78,8 @@ def extract_recipe(raw):
             steps.append(line)
         else:
             ingredients.append({"id": uuid4().hex[:12], **split_line(line), "use": "", "preparation": ""})
-    if not 1 <= len(ingredients) <= MAX_ROWS or any(len(row["name"]) > 160 for row in ingredients):
-        raise ValueError("Usa una línea por ingrediente (máximo 16). Separa los pasos con el título Preparación.")
+    if not 1 <= len(ingredients) <= max_rows or any(len(row["name"]) > 160 or len(row["amount"]) > 100 for row in ingredients):
+        raise ValueError(f"Usa una línea por ingrediente (máximo {max_rows}). Separa los pasos con el título Preparación.")
     return {"title": title, "raw": raw, "rows": ingredients, "steps": steps,
             "context": AdaptationRequest(query="", city="Milano").__dict__,
             "status": "editable", "progress": "", "error": None, "stores": None}
@@ -153,12 +165,18 @@ class DraftStore:
         finally:
             db.close()
 
-    def create(self, owner, draft):
+    def create(self, owner, draft, *, draft_id=None):
         draft = deepcopy(draft)
-        draft.update(id=uuid4().hex, revision=0)
+        draft.update(id=draft_id or uuid4().hex, revision=0)
         with self.connect() as db:
-            db.execute(f"INSERT INTO {self.table} VALUES (?,?,?,?)", (draft["id"], owner, 0, json.dumps(draft, ensure_ascii=False)))
-        return draft
+            inserted = db.execute(f"INSERT INTO {self.table} VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING",
+                                  (draft["id"], owner, 0, json.dumps(draft, ensure_ascii=False))).rowcount
+            if inserted:
+                return draft
+            row = db.execute(f"SELECT data FROM {self.table} WHERE id=? AND owner=?", (draft["id"], owner)).fetchone()
+        if not row:
+            raise ValueError("No se pudo guardar el borrador de receta.")
+        return json.loads(row[0])
 
     def get(self, owner, draft_id):
         with self.connect() as db:

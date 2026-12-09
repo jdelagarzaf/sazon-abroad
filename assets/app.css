@@ -393,8 +393,10 @@
   }
 
   .recipe-description { color: #715359; }
-  .recipe-preview:hover h3 { @apply text-brand; }
-  .recipe-preview:focus-visible { outline-offset: -3px; }
+  .bookmark-button {
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand hover:bg-tint;
+  }
+  .bookmark-button.is-saved { @apply text-ink hover:text-brand; }
 
   .button { @apply inline-flex cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark; }
   .button-secondary { @apply border border-brand bg-transparent text-brand hover:bg-tint; }

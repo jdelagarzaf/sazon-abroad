@@ -1,6 +1,7 @@
 """Recipe workspace routes. Local drafts are scoped to the browser session."""
 from copy import deepcopy
 from dataclasses import asdict
+from hashlib import sha256
 import hmac
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from adaptation import AdaptationRequest
 from ingredient_views import get_catalog
 from local_model import ModelError, ModelSettings, OllamaClient
+from recipe_discovery import RecipeBookmarks
 from recipe_plans import load_recipes, make_plan, resolve_ingredients
 from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, apply_catalog_option, catalog_recommendations,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
@@ -22,6 +24,7 @@ from retailers import (DEFAULT_PREFERENCES, SPECIALTY_PRODUCTS, commercial_resul
 from search import normalize
 from shopping_plan import product_key, purchase_plan
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
+from web_recipe import MAX_WEB_ROWS, fetch_web_recipe
 
 workspace = Blueprint("workspace", __name__)
 jobs = LocalJobs()
@@ -62,6 +65,10 @@ def check_csrf():
 
 def store():
     return DraftStore(current_app.config.get("RECIPE_DB"))
+
+
+def bookmark_store():
+    return RecipeBookmarks(current_app.config.get("RECIPE_DB"))
 
 
 def get_draft(draft_id):
@@ -201,9 +208,75 @@ def import_recipe():
     return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
 
 
+def web_draft_id(identity, recipe_key):
+    return sha256(f"web-recipe:{identity}:{recipe_key}".encode()).hexdigest()[:32]
+
+
+def save_web_draft(database, identity, recipe, raw, title, *, language="", servings=""):
+    draft = extract_recipe(raw, max_rows=MAX_WEB_ROWS)
+    draft["title"] = bounded(title or draft["title"], 120, "título", True)
+    draft["source_web"] = {key: recipe[key] for key in ("url", "domain")}
+    draft["source_yield"] = servings
+    if language:
+        draft["context"]["source_language"] = language
+    context = draft["context"]
+    _, index = get_catalog()
+    for row in draft["rows"]:
+        row["use"] = draft["title"]
+        if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
+            row["local_name"] = row["name"]
+        elif context["source_language"] == "es":
+            lookup = index.lookup(row["name"], limit=2, method="exact")
+            if len(lookup.hits) == 1:
+                row["local_name"] = lookup.hits[0].ingredient.get("name_it") or ""
+    draft_id = web_draft_id(identity, recipe["key"])
+    database.create(identity, draft, draft_id=draft_id)
+    return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
+
+
+def import_web_bookmark(recipe, identity):
+    database = store()
+    draft_id = web_draft_id(identity, recipe["key"])
+    if database.get(identity, draft_id):
+        return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
+    try:
+        source = fetch_web_recipe(recipe["url"])
+        raw = "Ingredientes\n" + "\n".join(source["ingredients"])
+        return save_web_draft(database, identity, recipe, raw, source["title"] or recipe["title"][:120],
+                              language=source["language"], servings=source["yield"])
+    except ValueError:
+        return redirect(url_for("workspace.web_bookmark", recipe_key=recipe["key"], manual=1), code=303)
+
+
+@workspace.route("/mi-receta/web/<recipe_key>", methods=["GET", "POST"])
+def web_bookmark(recipe_key):
+    if request.method == "POST":
+        check_csrf()
+    identity = owner()
+    recipe = bookmark_store().get(identity, recipe_key)
+    if not recipe:
+        abort(404)
+    database = store()
+    draft_id = web_draft_id(identity, recipe_key)
+    if database.get(identity, draft_id):
+        return redirect(url_for("workspace.edit", draft_id=draft_id), code=303 if request.method == "POST" else 302)
+    raw, error = "", None
+    if request.method == "POST":
+        if request.form.get("action") == "import":
+            return import_web_bookmark(recipe, identity)
+        raw = request.form.get("raw", "")
+        try:
+            return save_web_draft(database, identity, recipe, raw, request.form.get("title", recipe["title"][:120]))
+        except ValueError as exc:
+            error = str(exc)
+    return render_template("recipe_new.html", raw=raw, error=error, web_recipe=recipe,
+                           import_failed=request.args.get("manual") == "1"), 400 if error else 200
+
+
 @workspace.route("/mi-receta/<draft_id>", methods=["GET", "POST"])
 def edit(draft_id):
     draft, error = get_draft(draft_id), None
+    max_rows = MAX_WEB_ROWS if draft.get("source_web") else MAX_ROWS
     dialog_id = request.args.get("edit", "")
     modal_values = None
     created_row_id = None
@@ -230,8 +303,8 @@ def edit(draft_id):
                 elif action == "steps":
                     updated["steps"] = bounded(request.form.get("steps", ""), 6000, "pasos").splitlines()
                 elif action in {"row_add", "row_add_generate"}:
-                    if len(updated["rows"]) >= MAX_ROWS:
-                        raise ValueError("El máximo es 16 ingredientes.")
+                    if len(updated["rows"]) >= max_rows:
+                        raise ValueError(f"El máximo es {max_rows} ingredientes.")
                     row = {"id": uuid4().hex[:12], "name": "", "amount": "", "use": "", "preparation": ""}
                     edit_row(row, request.form)
                     updated["rows"].append(row)
@@ -283,8 +356,8 @@ def edit(draft_id):
                             row["manual"] = True
                         row["local_name"] = local
                 if action == "add":
-                    if len(updated["rows"]) >= MAX_ROWS:
-                        raise ValueError("El máximo es 16 ingredientes.")
+                    if len(updated["rows"]) >= max_rows:
+                        raise ValueError(f"El máximo es {max_rows} ingredientes.")
                     updated["rows"].append({"id": uuid4().hex[:12], "name": "Nuevo ingrediente", "amount": "", "use": "", "preparation": ""})
                 if action == "remove":
                     updated["rows"] = [row for row in updated["rows"] if row["id"] != request.form.get("row")]

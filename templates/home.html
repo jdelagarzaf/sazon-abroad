@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
 {% from 'components.html' import search_hero_media, search_form, search_examples %}
+{% from 'recipe_cards.html' import recipe_card %}
 {% block content %}
 <section class="card search-hero home-hero flex items-center p-6 sm:p-9">
   {{ search_hero_media() }}
   <div class="search-hero-content w-full space-y-5">
     <h1>Cocina como en casa</h1>
-    <p class="max-w-xl text-lg">Encuentra ingredientes mexicanos por su nombre en italiano o busca un sustituto para tu platillo.</p>
+    <p class="max-w-xl text-lg">Encuentra ingredientes y sustitutos en Italia, o busca recetas para tu próximo platillo.</p>
     {{ search_form() }}
     {{ search_examples() }}
   </div>
@@ -28,35 +29,14 @@
     </article>
   {% endfor %}
 </section>
-<section class="mt-10 space-y-4" aria-labelledby="home-recipes-heading">
-  <h2 id="home-recipes-heading"><a href="{{ url_for('recipes_page') }}" class="rounded-sm hover:text-brand">Explora recetas mexicanas</a></h2>
+<section id="recetas-guardadas" class="mt-10 space-y-4" aria-labelledby="home-recipes-heading">
+  <h2 id="home-recipes-heading">Recetas guardadas</h2>
   {% if recipes %}
     <div class="relative">
       <ul id="home-recipes" class="recipe-strip" aria-labelledby="home-recipes-heading" tabindex="0">
         {% for recipe in recipes %}
           <li class="min-w-0 snap-start">
-            <a class="card recipe-preview" href="{{ url_for('recipes_page', recipe=recipe.id) }}">
-              <img class="h-28 w-full object-cover" src="{{ recipe.photo.thumbnail }}" alt="{{ recipe.photo.alt }}" loading="lazy">
-              <div class="flex flex-1 flex-col gap-2 p-3">
-                <h3>{{ recipe.title }}</h3>
-                <p class="recipe-description text-sm">{{ recipe.description }}</p>
-                <dl class="mt-auto grid grid-cols-3 divide-x divide-line border-t border-line pt-3 text-xs text-ink">
-                  {% for label, value, icon in [
-                    ('Tiempo total', recipe.minutes ~ ' min', 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'),
-                    ('Personas', recipe.servings, 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M17 3a4 4 0 0 1 0 8m-4-4a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'),
-                    ('Elaboración', (recipe.prep_minutes ~ ' min') if recipe.prep_minutes is defined else 'N/A', 'M5 20v-4m7 4v-9m7 9V5'),
-                  ] %}
-                    <div class="flex items-center justify-center gap-1 whitespace-nowrap">
-                      <dt class="shrink-0">
-                        <svg aria-hidden="true" class="size-4 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icon }}"/></svg>
-                        <span class="sr-only">{{ label }}</span>
-                      </dt>
-                      <dd>{{ value }}</dd>
-                    </div>
-                  {% endfor %}
-                </dl>
-              </div>
-            </a>
+            {{ recipe_card(recipe, saved=true) }}
           </li>
         {% endfor %}
       </ul>
@@ -70,6 +50,11 @@
       {% endfor %}
     </div>
     <script src="{{ url_for('static', filename='recipe-strip.js') }}" defer></script>
+  {% else %}
+    <div class="notice flex flex-wrap items-center justify-between gap-3">
+      <p>Guarda una receta de la app o de internet para tenerla a mano aquí.</p>
+      <a class="text-link" href="{{ url_for('recipes_page') }}">Explorar recetas de Sazón Abroad</a>
+    </div>
   {% endif %}
 </section>
 {% endblock %}

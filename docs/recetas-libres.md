@@ -27,7 +27,9 @@ No hace falta dar de alta pepino, yogur o eneldo en `catalog.json`. Los término
 
 ## Extracción y cantidades
 
-Se decidió usar extracción determinista y editable para cantidades y pasos, en lugar de pedirle al modelo que los reconstruya. Evita gastar inferencias e introducir cantidades que no aparecen en el original. La IA local se usa para traducir y proponer adaptaciones culinarias. Esta decisión reduce el alcance inicial de la extracción automática del plan: requiere **una línea por ingrediente** y los títulos **Ingredientes** y **Preparación/Instrucciones/Pasos/Elaboración**. Un párrafo libre debe separarse manualmente antes de continuar. No se importan páginas web arbitrarias.
+La extracción al pegar una receta es determinista y editable. Usa **una línea por ingrediente** y los títulos **Ingredientes** y **Preparación/Instrucciones/Pasos/Elaboración**. Separa manualmente los ingredientes si vienen en un solo párrafo. La IA local se usa para traducir y proponer adaptaciones culinarias.
+
+Desde un resultado web en Inicio, **Guardar y adaptar** lee los ingredientes y el rendimiento de las páginas que publican datos Recipe en JSON-LD. El editor admite hasta 64 ingredientes por receta web y enlaza la preparación original. Si la importación falla o abres un enlace guardado antes de esta función, puedes importar los ingredientes desde su página de guardado o pegarlos allí. Volver a guardar la misma receta reabre el borrador y conserva tus cambios. [Formato Recipe de Schema.org](https://schema.org/Recipe)
 
 El borrador conserva el texto pegado. Se reconocen cantidades iniciales, fracciones simples y mixtas y los calificadores explícitos «al gusto» y «cantidad necesaria». Las líneas ambiguas se conservan como texto editable. No se adivinan porciones, densidad, pesos por pieza ni cantidades ausentes. Límites: 6000 caracteres y 16 ingredientes; pasos editables hasta 6000 caracteres.
 

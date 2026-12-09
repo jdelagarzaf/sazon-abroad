@@ -1,37 +1,68 @@
 {% extends 'base.html' %}
 {% from 'find_components.html' import icon, result_ingredient, result_relation %}
-{% from 'components.html' import relation_list, substitution_gap %}
+{% from 'components.html' import relation_list, substitution_gap, web_recipe_search_button %}
+{% from 'recipe_cards.html' import recipe_card %}
 {% block title %}Búsqueda · Sazón Abroad{% endblock %}
 {% block content %}
 <section class="space-y-5" aria-labelledby="find-heading">
   <div class="space-y-2">
-    <h1 id="find-heading">Búsqueda de ingredientes</h1>
-    <p class="text-muted">Encuentra el nombre italiano o un sustituto para tu platillo.</p>
+    <h1 id="find-heading">Búsqueda de ingredientes y recetas</h1>
+    <p class="text-muted">Encuentra equivalencias, sustitutos y recetas para tu platillo.</p>
     <p class="text-sm"><a class="text-link" href="{{ url_for('adapt_ingredient', q=query) }}">Adaptar con IA local · preguntas libres y otros países</a></p>
   </div>
   <div class="find-search-panel space-y-3 rounded-2xl p-3 sm:p-4">
-    <form action="{{ url_for('find') }}" method="get" role="search" class="flex items-stretch gap-2">
-      <label class="sr-only" for="ingredient-search">Busca un ingrediente</label>
-      <div class="find-search-field flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-brand">
-        {{ icon('search') }}
-        <input id="ingredient-search" class="min-w-0 flex-1 bg-transparent py-3 text-ink placeholder:text-muted focus-visible:outline-none"
-               type="search" name="q" value="{{ query }}" maxlength="160" required placeholder="Nombre o uso culinario">
+    <form action="{{ url_for('find') }}" method="get" role="search">
+      <label class="sr-only" for="site-search">Busca un ingrediente o receta</label>
+      <div class="flex items-stretch gap-2">
+        <div class="find-search-field flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-brand">
+          {{ icon('search') }}
+          <input id="site-search" class="min-w-0 flex-1 bg-transparent py-3 text-ink placeholder:text-muted focus-visible:outline-none"
+                 type="search" name="q" value="{{ query }}" maxlength="160" required placeholder="Ingrediente o receta">
+        </div>
+        <button class="button rounded-xl" type="submit">Buscar</button>
       </div>
-      <button class="button rounded-xl" type="submit">Buscar</button>
+      {{ web_recipe_search_button('mt-1 px-2 text-brand underline underline-offset-3 hover:bg-tint') }}
     </form>
     {% if not query %}
       <ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-label="Búsquedas de ejemplo">
-        {% for example in ['Jitomate', 'Queso Oaxaca para quesadillas', 'Chile poblano para rajas', 'Masa harina para tortillas'] %}
+        {% for example in ['Jitomate', 'Queso Oaxaca para quesadillas', 'Chile poblano para rajas', 'Chilaquiles verdes'] %}
           <li><a class="text-link inline-block py-1" href="{{ url_for('find', q=example) }}">{{ example }}</a></li>
         {% endfor %}
       </ul>
     {% endif %}
   </div>
 </section>
+{% if local_recipes %}
+  <section class="mt-8 space-y-4" aria-labelledby="local-recipes-heading">
+    <h2 id="local-recipes-heading">Recetas de Sazón Abroad</h2>
+    <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {% for recipe in local_recipes %}
+        <li class="min-w-0">{{ recipe_card(recipe, saved=recipe.key in bookmarks) }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+{% if web_requested %}
+  <section id="recetas-web" class="mt-8 space-y-4" aria-labelledby="web-recipes-heading">
+    <h2 id="web-recipes-heading" class="wrap-anywhere">Recetas en internet para «{{ query }}»</h2>
+    {% if web_recipes %}
+      <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {% for recipe in web_recipes %}
+          <li class="min-w-0">{{ recipe_card(recipe, saved=recipe.key in bookmarks) }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="notice space-y-2">
+        <p>{{ web_error or 'No encontramos recetas en internet para esta búsqueda. Prueba con otro nombre.' }}</p>
+        <a class="text-link inline-block py-2" href="{{ google_url }}" rel="noopener noreferrer" target="_blank">Buscar recetas en Google</a>
+      </div>
+    {% endif %}
+  </section>
+{% endif %}
 {% if query and matches %}
   <section class="find-results mt-8 space-y-5" aria-labelledby="find-results-heading">
     <div class="space-y-2">
-      <h2 id="find-results-heading" class="wrap-anywhere">Resultados para «{{ query }}»</h2>
+      <h2 id="find-results-heading" class="wrap-anywhere">Ingredientes para «{{ query }}»</h2>
       {% if lookup.use %}
         <p class="inline-block rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">Uso culinario · {{ context }}</p>
       {% endif %}
@@ -43,6 +74,7 @@
     {% if matches|length > 1 %}
       <form class="card find-filter flex flex-wrap items-end gap-3" method="get" action="{{ url_for('find') }}">
         <input type="hidden" name="q" value="{{ query }}">
+        {% if web_requested %}<input type="hidden" name="web" value="1">{% endif %}
         <div class="min-w-0">
           <label for="match">Ingredientes que coinciden</label>
           <select id="match" name="ingredient">
@@ -82,11 +114,11 @@
       </div>
     </div>
   </section>
-{% elif query %}
+{% elif query and not local_recipes and not web_requested %}
   <section class="card find-empty mt-8 flex flex-wrap items-center justify-between gap-4" aria-labelledby="find-empty-heading">
     <div class="min-w-0 space-y-2">
-      <h2 id="find-empty-heading">No encontramos un ingrediente</h2>
-      <p class="wrap-anywhere">Prueba con otro nombre para «{{ query }}» o busca el ingrediente en el catálogo.</p>
+      <h2 id="find-empty-heading">No encontramos coincidencias en la app</h2>
+      <p class="wrap-anywhere">Prueba con otro nombre para «{{ query }}» o busca la receta en internet.</p>
     </div>
     <a class="button button-secondary" href="{{ url_for('catalog_page') }}">Explorar catálogo</a>
   </section>

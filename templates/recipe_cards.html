@@ -1,0 +1,50 @@
+{% macro bookmark_button(key, title, saved=false, token='') %}
+{% set action_label = 'Quitar de guardadas' if saved else ('Guardar y adaptar' if token else 'Guardar receta') %}
+<form action="{{ url_for('update_recipe_bookmark') }}" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="key" value="{{ key }}">
+  <input type="hidden" name="return_to" value="{{ request.full_path }}">
+  {% if token and not saved %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
+  <button type="submit" class="bookmark-button{% if saved %} is-saved{% endif %}"
+          name="action" value="{{ 'remove' if saved else 'save' }}"
+          aria-label="{{ action_label }} «{{ title }}»">
+    <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 24 24" fill="{{ 'currentColor' if saved else 'none' }}"
+         stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 4h12v17l-6-4-6 4z"/>
+    </svg>
+    {{ action_label }}
+  </button>
+</form>
+{% endmacro %}
+
+{% macro recipe_card(recipe, saved=false) %}
+<article id="receta-{{ recipe.key }}" class="card recipe-preview">
+  {% if recipe.photo %}
+    <img class="h-28 w-full object-cover" src="{{ recipe.photo.thumbnail }}" alt="{{ recipe.photo.alt }}" loading="lazy">
+  {% endif %}
+  <div class="flex flex-1 flex-col gap-2 p-3 wrap-anywhere">
+    {% if recipe.url %}
+      <p class="recipe-description text-sm">
+        {% if saved %}<a class="text-link" href="{{ recipe.url }}" target="_blank" rel="noopener noreferrer">{{ recipe.domain }}</a>
+        {% else %}{{ recipe.domain }}{% endif %}
+      </p>
+      <h3 class="leading-tight">
+        {% if saved %}
+          <a class="block rounded-sm hover:text-brand hover:underline" href="{{ url_for('workspace.web_bookmark', recipe_key=recipe.key) }}">{{ recipe.title }}</a>
+        {% else %}
+          <a class="block rounded-sm hover:text-brand hover:underline" href="{{ recipe.url }}" target="_blank" rel="noopener noreferrer">{{ recipe.title }}</a>
+        {% endif %}
+      </h3>
+    {% else %}
+      <h3 class="leading-tight">
+        <a class="block rounded-sm hover:text-brand hover:underline" href="{{ url_for('recipes_page', recipe=recipe.id) }}">{{ recipe.title }}</a>
+      </h3>
+      <p class="recipe-description text-sm">{{ recipe.minutes }} min · {{ recipe.servings }} porciones</p>
+    {% endif %}
+    {% if recipe.description %}<p class="recipe-description line-clamp-3 text-sm">{{ recipe.description }}</p>{% endif %}
+    <div class="mt-auto border-t border-line pt-1">
+      {{ bookmark_button(recipe.key, recipe.title, saved, recipe.token|default('')) }}
+    </div>
+  </div>
+</article>
+{% endmacro %}

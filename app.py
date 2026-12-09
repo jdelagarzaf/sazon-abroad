@@ -2,11 +2,13 @@
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote, urlencode
 import json
 
 from dotenv import load_dotenv
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, redirect, render_template, request, session, url_for
+from itsdangerous import BadSignature, URLSafeSerializer
 
 from adaptation import AdaptationRequest, AdaptationService
 from local_model import ModelError, ModelSettings, OllamaClient
@@ -16,9 +18,11 @@ from ingredient_views import (
     CATALOG_PATH, EVIDENCE_LABELS, PROPERTY_LABELS, REFERENCE_LABELS, VERIFICATION_LABELS,
     get_catalog, group_relation_cards, load_photos,
 )
+from recipe_discovery import local_recipe_card, local_recipe_matches, search_web_recipes
 from recipe_plans import load_recipes, make_plan, resolve_ingredients
 from search import METHODS, normalize
-from recipe_routes import workspace, csrf_token, session_key
+from recipe_routes import bookmark_store, check_csrf, csrf_token, import_web_bookmark, owner, session_key, workspace
+from store_search import StoreSearchError
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -65,14 +69,29 @@ FINAL_KINDS = {
 }
 
 
+def available_recipes():
+    try:
+        return load_recipes()
+    except (OSError, ValueError):
+        app.logger.exception("No se pudieron cargar las recetas precargadas")
+        return []
+
+
+def recipe_bookmarks():
+    identity = session.get("recipe_owner")
+    return bookmark_store().list(identity) if identity else {}
+
+
+def web_recipe_signature():
+    return URLSafeSerializer(app.secret_key, salt="web-recipe-bookmark")
+
+
 @app.get("/")
 def home():
-    try:
-        recipes = load_recipes()
-    except (OSError, ValueError):
-        app.logger.exception("No se pudieron cargar las recetas para Inicio")
-        recipes = []
-    return render_template("home.html", recipes=recipes)
+    bookmarks = recipe_bookmarks()
+    local = {card["key"]: card for card in map(local_recipe_card, available_recipes())} if bookmarks else {}
+    cards = [data if data is not None else local.get(key) for key, data in bookmarks.items()]
+    return render_template("home.html", recipes=[card for card in cards if card])
 
 
 @app.get("/busqueda")
@@ -80,6 +99,18 @@ def find():
     query = request.args.get("q", "")[:160].strip()
     if not query:
         return render_template("find.html", query=query)
+    bookmarks = recipe_bookmarks()
+    local_recipes = [local_recipe_card(recipe) for recipe in local_recipe_matches(available_recipes(), query)]
+    web_requested = request.args.get("web") == "1"
+    web_recipes, web_error, google_url = [], None, None
+    if web_requested:
+        google_url = "https://www.google.com/search?" + urlencode({"q": f"{query} receta"})
+        try:
+            results = search_web_recipes(query, app.config.get("SEARCH_DB"))
+            signer = web_recipe_signature()
+            web_recipes = [{**card, "token": signer.dumps(card)} for card in results]
+        except StoreSearchError as error:
+            web_error = str(error)
     catalog, index = get_catalog()
     lookup = index.lookup(query)
     matches = {hit.ingredient["id"]: hit.ingredient for hit in lookup.hits}
@@ -96,10 +127,47 @@ def find():
     return render_template(
         "find.html", query=query, lookup=lookup, matches=matches, selected=selected,
         context=context, sources=catalog["sources"], photos=load_photos(),
+        local_recipes=local_recipes, bookmarks=bookmarks, web_requested=web_requested,
+        web_recipes=web_recipes, web_error=web_error, google_url=google_url,
         substitutes=[cards for cards in groups if cards[0]["type"] == "culinary_substitute"],
         warnings=[cards for cards in groups if cards[0]["type"] == "not_equivalent"],
         gaps=gaps,
     )
+
+
+@app.post("/recetas/guardadas")
+def update_recipe_bookmark():
+    check_csrf()
+    key = request.form.get("key", "")
+    action = request.form.get("action")
+    if action == "remove":
+        bookmark_store().remove(owner(), key)
+    elif action == "save":
+        web_recipe = None
+        if key.startswith("web:"):
+            try:
+                web_recipe = web_recipe_signature().loads(request.form.get("token", ""))
+            except BadSignature:
+                abort(400, "El resultado de búsqueda caducó. Vuelve a buscar la receta.")
+            if web_recipe["key"] != key:
+                abort(400)
+        elif not any(f'local:{recipe["id"]}' == key for recipe in available_recipes()):
+            abort(404)
+        identity = owner()
+        bookmark_store().save(identity, key, web_recipe)
+        session.permanent = True
+        if web_recipe:
+            return import_web_bookmark(web_recipe, identity)
+    else:
+        abort(400)
+
+    home_url = url_for("home")
+    path, _, parameters = request.form.get("return_to", "").partition("?")
+    if path == url_for("find"):
+        return redirect(f"{path}?{parameters}#receta-{quote(key, safe=':')}", code=303)
+    if path == url_for("recipes_page"):
+        return redirect(f"{path}?{parameters}#receta-actual", code=303)
+    return redirect(home_url + "#recetas-guardadas", code=303)
 
 
 @app.get("/catalogo")
@@ -170,7 +238,7 @@ def recipes_page():
     return render_template(
         "recipes.html", recipes=recipes, recipe=recipe, italy=italy, rows=rows,
         selection=selection, shopping=shopping, steps=steps, omitted=omitted, sources=catalog["sources"],
-        title_query=title_query,
+        title_query=title_query, bookmark_key=f'local:{recipe["id"]}', bookmarks=recipe_bookmarks(),
     )
 
 

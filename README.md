@@ -1,6 +1,6 @@
 # Sazón Abroad
 
-Buscador de ingredientes para cocinar platillos mexicanos en Italia. El prototipo muestra nombres italianos, sustituciones para un uso concreto y advertencias cuando dos ingredientes cumplen funciones distintas.
+Buscador de ingredientes y recetas para cocinar platillos mexicanos en Italia. La app muestra nombres italianos, sustituciones para un uso concreto y advertencias cuando dos ingredientes cumplen funciones distintas.
 
 ## Ejecutar la aplicación
 
@@ -80,6 +80,10 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 | `zzzz` | Mensaje de búsqueda sin resultados. |
 
 ## Recetas mexicanas
+
+En **Inicio**, el buscador encuentra ingredientes y recetas precargadas por su título. Pulsa **Buscar recetas en internet** con la misma consulta para ver resultados de Tavily. La búsqueda web usa la misma `TAVILY_API_KEY`, caché de 24 horas y límite diario que la búsqueda de comercios. Consulta la [guía de configuración de Tavily](docs/comercios.md).
+
+En un resultado web, pulsa **Guardar y adaptar** para importar ingredientes y cantidades al editor. Allí puedes ajustar cantidades, proponer sustitutos y añadir los productos al carrito para buscar tiendas. La preparación original sigue enlazada. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. La barra **Recetas guardadas** de Inicio reabre la copia editable o, para las recetas precargadas, la ficha de Sazón Abroad.
 
 En **Recetas** hay diez preparaciones, entre ellas quesadillas de quesillo, tostadas de tinga, esquites caldosos y sopa azteca. Puedes consultar la versión base o elegir alternativas para Italia. La lista de compras muestra el término italiano y la cantidad a usar. Los pasos se ajustan cuando eliges un sustituto.
 

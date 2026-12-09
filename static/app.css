@@ -293,6 +293,12 @@
   .mb-5 {
     margin-bottom: calc(var(--spacing) * 5);
   }
+  .line-clamp-3 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
   .block {
     display: block;
   }
@@ -384,9 +390,6 @@
   .list-none {
     list-style-type: none;
   }
-  .grid-cols-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .flex-col {
     flex-direction: column;
   }
@@ -413,9 +416,6 @@
   }
   .justify-center {
     justify-content: center;
-  }
-  .gap-1 {
-    gap: var(--spacing);
   }
   .gap-2 {
     gap: calc(var(--spacing) * 2);
@@ -467,15 +467,6 @@
   }
   .gap-y-1 {
     row-gap: var(--spacing);
-  }
-  :where(.divide-x > :not(:last-child)) {
-    --tw-divide-x-reverse: 0;
-    border-inline-style: var(--tw-border-style);
-    border-inline-start-width: calc(1px * var(--tw-divide-x-reverse));
-    border-inline-end-width: calc(1px * calc(1 - var(--tw-divide-x-reverse)));
-  }
-  :where(.divide-line > :not(:last-child)) {
-    border-color: var(--color-line);
   }
   .overflow-x-auto {
     overflow-x: auto;
@@ -557,6 +548,9 @@
   .p-6 {
     padding: calc(var(--spacing) * 6);
   }
+  .px-2 {
+    padding-inline: calc(var(--spacing) * 2);
+  }
   .px-3 {
     padding-inline: calc(var(--spacing) * 3);
   }
@@ -580,6 +574,9 @@
   }
   .py-8 {
     padding-block: calc(var(--spacing) * 8);
+  }
+  .pt-1 {
+    padding-top: var(--spacing);
   }
   .pt-2 {
     padding-top: calc(var(--spacing) * 2);
@@ -641,9 +638,6 @@
   .wrap-anywhere {
     overflow-wrap: anywhere;
   }
-  .whitespace-nowrap {
-    white-space: nowrap;
-  }
   .whitespace-pre-wrap {
     white-space: pre-wrap;
   }
@@ -661,6 +655,9 @@
   }
   .underline {
     text-decoration-line: underline;
+  }
+  .underline-offset-3 {
+    text-underline-offset: 3px;
   }
   .shadow-md {
     --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
@@ -698,6 +695,17 @@
     .hover\:bg-brand-dark:hover {
       background-color: var(--color-brand-dark);
     }
+    .hover\:bg-tint:hover {
+      background-color: var(--color-tint);
+    }
+    .hover\:bg-white\/15:hover {
+      background-color: color-mix(in srgb, #fff 15%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-white\/15:hover {
+        background-color: color-mix(in oklab, var(--color-white) 15%, transparent);
+      }
+    }
     .hover\:bg-white\/40:hover {
       background-color: color-mix(in srgb, #fff 40%, transparent);
     }
@@ -708,6 +716,9 @@
     }
     .hover\:text-brand:hover {
       color: var(--color-brand);
+    }
+    .hover\:underline:hover {
+      text-decoration-line: underline;
     }
   }
   .focus\:outline-none:focus {
@@ -765,6 +776,11 @@
     }
     .lg\:grid-cols-\[minmax\(0\,2fr\)_minmax\(0\,3fr\)\] {
       grid-template-columns: minmax(0,2fr) minmax(0,3fr);
+    }
+  }
+  @media (width >= 80rem) {
+    .xl\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .\[\&\:\:-webkit-details-marker\]\:hidden::-webkit-details-marker {
@@ -1965,11 +1981,32 @@
   .recipe-description {
     color: #715359;
   }
-  .recipe-preview:hover h3 {
+  .bookmark-button {
+    display: inline-flex;
+    min-height: calc(var(--spacing) * 11);
+    cursor: pointer;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    border-radius: var(--radius-lg);
+    padding-inline: calc(var(--spacing) * 2);
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
     color: var(--color-brand);
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--color-tint);
+      }
+    }
   }
-  .recipe-preview:focus-visible {
-    outline-offset: -3px;
+  .bookmark-button.is-saved {
+    color: var(--color-ink);
+    &:hover {
+      @media (hover: hover) {
+        color: var(--color-brand);
+      }
+    }
   }
   .button {
     display: inline-flex;
@@ -2081,11 +2118,6 @@
   initial-value: 0;
 }
 @property --tw-space-y-reverse {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0;
-}
-@property --tw-divide-x-reverse {
   syntax: "*";
   inherits: false;
   initial-value: 0;
@@ -2221,7 +2253,6 @@
       --tw-translate-y: 0;
       --tw-translate-z: 0;
       --tw-space-y-reverse: 0;
-      --tw-divide-x-reverse: 0;
       --tw-border-style: solid;
       --tw-leading: initial;
       --tw-font-weight: initial;

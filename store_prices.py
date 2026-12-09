@@ -3,9 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from html.parser import HTMLParser
 from http.client import HTTPException
-import json
 from math import ceil
 import re
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit, urlunsplit
@@ -14,6 +12,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from local_model import NoRedirects
 from retailers import commercial_result, known_product_links, shopping_product
 from recipe_workspace import quantity
+from schema_data import StructuredData, schema_nodes, schema_type
 from store_search import public_url
 
 
@@ -82,46 +81,6 @@ def price_sources(shopping, plan, retailers, preferences, language):
                 options.setdefault(url, hit)
         sources[name] = list(options.values())[:3]
     return sources
-
-
-class StructuredData(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=False)
-        self.documents = []
-        self.script = None
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "script" and dict(attrs).get("type") == "application/ld+json":
-            self.script = []
-
-    def handle_data(self, data):
-        if self.script is not None:
-            self.script.append(data)
-
-    def handle_endtag(self, tag):
-        if tag == "script" and self.script is not None:
-            try:
-                self.documents.append(json.loads("".join(self.script)))
-            except (ValueError, RecursionError):
-                pass
-            self.script = None
-
-
-def schema_nodes(data):
-    if isinstance(data, list):
-        for node in data:
-            yield from schema_nodes(node)
-    elif isinstance(data, dict):
-        yield data
-        for key in ("@graph", "mainEntity"):
-            if key in data:
-                yield from schema_nodes(data[key])
-
-
-def schema_type(node, kind):
-    types = node.get("@type", [])
-    return any(value in {kind, f"https://schema.org/{kind}", f"http://schema.org/{kind}"}
-               for value in (types if isinstance(types, list) else [types]) if isinstance(value, str))
 
 
 def product_identity(value, base):

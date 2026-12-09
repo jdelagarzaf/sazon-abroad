@@ -1,4 +1,4 @@
-"""Real Tavily search, bounded free-tier usage and conservative evidence labels."""
+"""Tavily search, shared cache and budget, and commercial evidence labels."""
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from hashlib import sha256
@@ -31,7 +31,7 @@ class StoreSearchProvider(Protocol):
 
 
 def public_url(value):
-    if not isinstance(value, str) or len(value) > 2048:
+    if not isinstance(value, str) or len(value) > 2048 or "\\" in value:
         return False
     try:
         url = urlsplit(value)
@@ -53,8 +53,12 @@ class TavilySearch:
         self.api_key = os.environ.get("TAVILY_API_KEY", "").strip() if api_key is None else api_key.strip()
         self.opener = opener or build_opener(ProxyHandler({}), NoRedirects())
 
-    def search(self, query, domains=None):
-        if not self.api_key or self.api_key == "PEGA_TU_CLAVE_AQUI":
+    @property
+    def configured(self):
+        return bool(self.api_key and self.api_key != "PEGA_TU_CLAVE_AQUI")
+
+    def search(self, query, domains=None, *, commercial=True):
+        if not self.configured:
             raise StoreSearchError("Falta TAVILY_API_KEY. Sigue docs/comercios.md y reinicia la aplicación.")
         max_results = 16 if domains else 8
         payload = {"query": query, "topic": "general", "search_depth": "basic", "max_results": max_results,
@@ -62,8 +66,10 @@ class TavilySearch:
                    "include_images": False}
         if domains:
             payload.update(include_domains=list(domains), include_domains_mode="restrict")
-        else:
+        elif commercial:
             payload["exclude_domains"] = sorted(BLOCKED_DOMAINS)
+        else:
+            payload["safe_search"] = True
         request = Request("https://api.tavily.com/search", data=json.dumps(payload).encode(),
                           headers={"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"},
                           method="POST")
@@ -81,17 +87,19 @@ class TavilySearch:
                     continue
                 url = row["url"]
                 host = urlsplit(url).hostname.lower()
-                if blocked_domain(host) or (domains and not any(domain_matches(host, domain) for domain in domains)):
+                if (commercial and blocked_domain(host)) or (domains and not any(domain_matches(host, domain) for domain in domains)):
                     continue
                 if url in seen:
                     continue
                 seen.add(url)
                 if not isinstance(row.get("title"), str) or not isinstance(row.get("content"), str):
                     continue
-                results.append({"url": url, "domain": urlsplit(url).hostname.removeprefix("www."),
-                                "title": row["title"][:250], "snippet": row["content"][:800],
-                                "evidence": "Enlace candidato del buscador; producto por comprobar",
-                                "stock": "Desconocido", "location": "Sucursal o envío por comprobar"})
+                hit = {"url": url, "domain": host.removeprefix("www."),
+                       "title": row["title"][:250], "snippet": row["content"][:800]}
+                if commercial:
+                    hit.update(evidence="Enlace candidato del buscador; producto por comprobar",
+                               stock="Desconocido", location="Sucursal o envío por comprobar")
+                results.append(hit)
             return results
         except HTTPError as error:
             message = ("La clave de Tavily no es válida." if error.code in {401, 403} else
@@ -106,7 +114,7 @@ class TavilySearch:
             raise StoreSearchError("El buscador devolvió una respuesta no válida.") from None
 
 
-class StoreSearchService:
+class WebSearchCache:
     def __init__(self, path=None):
         self.path = Path(path or Path(__file__).resolve().parent / ".runtime" / "stores.sqlite")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,29 +131,14 @@ class StoreSearchService:
         finally:
             db.close()
 
-    def search(self, product, city, country, language="it", provider=None, domains=None):
-        if not all(isinstance(value, str) and 0 < len(value.strip()) <= 160 for value in (product, city, country)):
-            raise StoreSearchError("Indica producto, ciudad y país (máximo 160 caracteres cada uno).")
-        verb = {"it": "comprare negozio", "es": "comprar tienda", "de": "kaufen Geschäft",
-                "fr": "acheter magasin"}.get(language, "buy shop")
-        query = f'{product.strip()} {verb} {city.strip()} {country.strip()}'
-        domains = sorted(set(domains or []))
-        if domains:
-            # The domain filter already scopes the query. Store names and the city
-            # can outweigh the product on national catalogs, especially for staples.
-            names = retail_names(product, language)
-            term = names[0] if names else " ".join(product.split())
-            query = f'{term} {ONLINE_SHOPPING.get(language.casefold(), "groceries online")}'
-        cache_scope = [query.casefold(), domains, city.strip().casefold(), country.strip().casefold(), language]
-        version = "tavily-commercial-v5:" if domains else "tavily-commercial-v4:"
-        key = sha256((version + json.dumps(cache_scope, ensure_ascii=False)).encode()).hexdigest()
+    def cached_search(self, scope, query, provider, **options):
+        key = sha256(scope.encode()).hexdigest()
         now = time.time()
         with self.connect() as db:
             row = db.execute("SELECT stamp,data FROM cache WHERE key=?", (key,)).fetchone()
         if row and now - row[0] < 86400:
-            return {**json.loads(row[1]), "product": product, "cached": True}
-        provider = provider or TavilySearch()
-        if isinstance(provider, TavilySearch) and (not provider.api_key or provider.api_key == "PEGA_TU_CLAVE_AQUI"):
+            return {**json.loads(row[1]), "cached": True}
+        if isinstance(provider, TavilySearch) and not provider.configured:
             raise StoreSearchError("Falta TAVILY_API_KEY. Sigue docs/comercios.md y reinicia la aplicación.")
         try:
             limit = int(os.environ.get("SAZON_SEARCH_DAILY_LIMIT", "100"))
@@ -161,12 +154,33 @@ class StoreSearchService:
             if db.execute("SELECT count FROM usage WHERE day=?", (day,)).fetchone()[0] >= limit:
                 raise StoreSearchError("Se alcanzó el límite diario local de búsquedas nuevas. Se renueva a las 00:00 UTC; la caché sigue disponible.")
             db.execute("UPDATE usage SET count=count+1 WHERE day=?", (day,))
-        results = provider.search(query, domains=domains) if domains else provider.search(query)
-        data = {"product": product, "query": query, "queried_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        results = provider.search(query, **options)
+        data = {"query": query, "queried_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "results": results, "cached": False}
         with self.connect() as db:
             db.execute("INSERT OR REPLACE INTO cache VALUES (?,?,?)", (key, now, json.dumps(data, ensure_ascii=False)))
         return data
+
+
+class StoreSearchService(WebSearchCache):
+    def search(self, product, city, country, language="it", provider=None, domains=None):
+        if not all(isinstance(value, str) and 0 < len(value.strip()) <= 160 for value in (product, city, country)):
+            raise StoreSearchError("Indica producto, ciudad y país (máximo 160 caracteres cada uno).")
+        verb = {"it": "comprare negozio", "es": "comprar tienda", "de": "kaufen Geschäft",
+                "fr": "acheter magasin"}.get(language, "buy shop")
+        query = f'{product.strip()} {verb} {city.strip()} {country.strip()}'
+        domains = sorted(set(domains or []))
+        if domains:
+            # Store names and the city can outweigh the product on national catalogs.
+            names = retail_names(product, language)
+            term = names[0] if names else " ".join(product.split())
+            query = f'{term} {ONLINE_SHOPPING.get(language.casefold(), "groceries online")}'
+        cache_scope = [query.casefold(), domains, city.strip().casefold(), country.strip().casefold(), language]
+        version = "tavily-commercial-v5:" if domains else "tavily-commercial-v4:"
+        options = {"domains": domains} if domains else {}
+        data = self.cached_search(version + json.dumps(cache_scope, ensure_ascii=False), query,
+                                  provider or TavilySearch(), **options)
+        return {**data, "product": product}
 
 
 def manual_search(product, city, country):

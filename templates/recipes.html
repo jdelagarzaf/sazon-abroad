@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components.html' import photo_credit, relation_details, relation_essentials, source_list %}
+{% from 'recipe_cards.html' import bookmark_button %}
 {% block title %}Recetas · Sazón Abroad{% endblock %}
 {% block content %}
 <h1>Recetas mexicanas</h1>
@@ -30,11 +31,12 @@
     {% if italy %}{% for id, target in selection.items() %}<input type="hidden" name="choice_{{ id }}" value="{{ target }}">{% endfor %}{% endif %}
     <button class="button">Crear lista editable y buscar tiendas</button>
   </form>
-  <article class="card grid items-center gap-6 md:grid-cols-[3fr_2fr]">
+  <article id="receta-actual" class="card grid items-center gap-6 md:grid-cols-[3fr_2fr]">
     <div class="space-y-3">
       <h2>{{ recipe.title }}</h2>
       <p>{{ recipe.description }}</p>
       <p class="muted">{{ recipe.servings }} porciones · {{ recipe.minutes }} min aprox.</p>
+      {{ bookmark_button(bookmark_key, recipe.title, saved=bookmark_key in bookmarks) }}
       <details>
         <summary>Fuentes de la receta</summary>
         <p class="muted">Versión de Sazón Abroad con cantidades y pasos propios, basada en estas referencias.</p>

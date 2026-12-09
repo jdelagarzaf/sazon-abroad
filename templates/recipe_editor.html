@@ -2,7 +2,13 @@
 {% set working = draft.status == 'working' %}
 {% macro cart_icon() %}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l3 12h10l3-8H6M9 20h.01M18 20h.01M11 7h6M14 4v6"/></svg>{% endmacro %}
 <header class="recipe-heading">
-  <div><a href="{{ url_for('recipes_page') }}">← Recetas</a><h1 class="mt-3">{{ draft.title }}</h1><p class="mt-2 text-sm text-muted">{{ draft.context.origin_country }} → {{ draft.context.destination_country }} · {{ draft.context.city }}</p></div>
+  <div>
+    {% if draft.source_web %}<a href="{{ url_for('home', _anchor='recetas-guardadas') }}">← Recetas guardadas</a>
+    {% else %}<a href="{{ url_for('recipes_page') }}">← Recetas</a>{% endif %}
+    <h1 class="mt-3">{{ draft.title }}</h1>
+    <p class="mt-2 text-sm text-muted">{{ draft.context.origin_country }} → {{ draft.context.destination_country }} · {{ draft.context.city }}</p>
+    {% if draft.source_yield %}<p class="mt-2 text-sm text-muted">Rendimiento original · {{ draft.source_yield }}</p>{% endif %}
+  </div>
   <button type="button" class="recipe-icon-button" data-open-dialog="recipe-settings" aria-label="Settings: receta, destino e idiomas" title="Settings" {% if working %}disabled{% endif %}>{{ icon('settings') }}</button>
 </header>
 {% if error or draft.error %}<p class="essential-note my-4" role="alert">{{ error or draft.error }}</p>{% endif %}
@@ -23,14 +29,23 @@
         {% if notes or row.get('preparation') %}<button type="button" class="recipe-note-trigger" popovertarget="notes-{{ row.id }}" data-ingredient-note aria-label="Notas de {{ product or row.name }}" aria-describedby="notes-{{ row.id }}" aria-expanded="false">?</button><div id="notes-{{ row.id }}" class="recipe-note-panel" popover="auto" role="tooltip"><strong>{{ product or row.name }}</strong>{% if row.get('preparation') %}<p>Presentación: {{ row.preparation }}</p>{% endif %}{% for note in notes %}<p>{{ note }}</p>{% endfor %}</div>{% endif %}
       </div><span class="recipe-original">{{ row.name if product else 'Propuesta pendiente' }}</span>
       {% if row.id in catalog_options and not working %}<form method="post" class="mt-1">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button class="text-sm underline" name="action" value="catalog_option">Usar {{ catalog_options[row.id].target_name_it }}</button></form>{% endif %}</th>
-      <td class="recipe-purchase-amount">{{ (row.get('selected_amount') or 'Por confirmar') if row.get('selected_name') else (row.amount or 'Por confirmar') }}</td>
+      <td class="recipe-purchase-amount">
+        {{ (row.get('selected_amount') or 'Por confirmar') if row.get('selected_name') else (row.amount or 'Por confirmar') }}
+        {% if draft.source_web and row.get('selected_name') and row.amount %}<span class="recipe-original">Original · {{ row.amount }}</span>{% endif %}
+      </td>
       <td><div class="recipe-row-actions"><form method="post" action="{{ url_for('workspace.cart_add',draft_id=draft.id) }}">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button class="recipe-icon-button" aria-label="Añadir {{ product or row.name }} al carrito" title="Añadir al carrito" {% if working or not product %}disabled{% endif %}>{{ cart_icon() }}</button></form><form method="post">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button class="recipe-icon-button" name="action" value="row_regenerate" aria-label="Regenerar propuesta de {{ row.name }}" title="Regenerar propuesta" {% if working %}disabled{% endif %}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 13 3M18 18A8 8 0 0 1 5 15"/></svg></button></form><button type="button" class="recipe-icon-button" data-open-dialog="ingredient-{{ row.id }}" aria-label="Editar {{ row.name }}" title="Editar {{ row.name }}" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button><form method="post">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button class="recipe-icon-button recipe-remove" name="action" value="row_remove" aria-label="Quitar {{ row.name }}" title="Quitar {{ row.name }}" {% if working or draft.rows|length == 1 %}disabled{% endif %}>{{ icon('close') }}</button></form></div></td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% if draft.rows|selectattr('translation')|list or draft.rows|selectattr('adaptation')|list %}<p class="text-xs text-muted mt-3">Las notas de cada ingrediente muestran los ajustes de su propuesta.</p>{% endif %}
 </section>
 <section class="recipe-directions" aria-labelledby="steps-heading"><div class="recipe-section-heading"><h2 id="steps-heading">Pasos originales</h2><button type="button" class="recipe-icon-button" data-open-dialog="recipe-steps" aria-label="Editar pasos originales" title="Editar pasos" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button></div>
-  <ol class="recipe-steps mt-4">{% for step in draft.steps %}<li>{{ step }}</li>{% else %}<li class="text-muted">Aún no se han añadido pasos.</li>{% endfor %}</ol>
+  {% if draft.steps %}
+    <ol class="recipe-steps mt-4">{% for step in draft.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  {% elif draft.source_web %}
+    <p class="mt-4"><a class="text-link" href="{{ draft.source_web.url }}" target="_blank" rel="noopener noreferrer">Ver preparación en {{ draft.source_web.domain }}</a></p>
+  {% else %}
+    <ol class="recipe-steps mt-4"><li class="text-muted">Aún no se han añadido pasos.</li></ol>
+  {% endif %}
 </section>
 </div>
 {% if not working %}
