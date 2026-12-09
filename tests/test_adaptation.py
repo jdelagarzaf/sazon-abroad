@@ -344,7 +344,7 @@ class AdaptationRouteTests(unittest.TestCase):
             client.assert_not_called()
             web.assert_not_called()
         with patch("app.search_web_recipes", return_value=[]):
-            for path in ["/", "/busqueda?q=jitomate", "/recetas", "/evaluacion"]:
+            for path in ["/", "/busqueda", "/busqueda?q=jitomate", "/evaluacion"]:
                 self.assertEqual(self.browser.get(path).status_code, 200)
             redirected = self.browser.get("/catalogo?ingredient=chile_poblano", follow_redirects=True)
             self.assertEqual(redirected.request.path, "/busqueda")

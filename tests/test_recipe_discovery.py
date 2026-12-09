@@ -47,7 +47,14 @@ class RecipeDiscoveryTests(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("Guacamole con jitomate", home)
         self.assertIn("Bibimbap", home)
-        library = self.client.get("/recetas?recipe=guacamole").get_data(as_text=True)
+        with patch("app.search_web_recipes") as web_search:
+            page = self.client.get("/recetas?recipe=guacamole", follow_redirects=True)
+            self.assertEqual(page.history[0].location, "/busqueda#recetas-guardadas")
+            library = page.get_data(as_text=True)
+            web_search.assert_not_called()
+        self.assertIn('id="search-form"', library)
+        self.assertIn('id="recetas-guardadas"', library)
+        self.assertNotIn('href="/recetas"', library)
         self.assertIn(f'/mi-receta/web/{key}', library)
         self.assertIn("Bibimbap", library)
         self.assertNotIn("Guacamole con jitomate", library)
@@ -56,10 +63,11 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertIn("En tus recetas guardadas", page)
             self.assertIn(f'/mi-receta/web/{key}', page)
             web_search.assert_not_called()
-        removed = self.client.post("/recetas/guardadas", data={
-            "csrf": self.csrf(), "action": "remove", "key": key, "return_to": "/recetas?",
-        })
-        self.assertEqual(removed.location, "/recetas")
+        for return_to in ("/busqueda?", "/recetas?"):
+            removed = self.client.post("/recetas/guardadas", data={
+                "csrf": self.csrf(), "action": "remove", "key": key, "return_to": return_to,
+            })
+            self.assertEqual(removed.location, "/busqueda#recetas-guardadas")
         self.assertIn("Todavía no tienes recetas guardadas", self.client.get(removed.location).get_data(as_text=True))
 
     def test_web_results_are_cached_and_bookmarks_survive_provider_failure(self):

@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 from time import time
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 import json
 
 from dotenv import load_dotenv
@@ -139,11 +139,13 @@ def find():
         query = request.form.get("q", "")[:160].strip()
         return redirect(url_for("find", q=query or None), code=303)
     values = recipe_context()
-    if request.args.get("advanced") == "1":
-        return render_template("find.html", query=request.args.get("q", "")[:500], values=values, advanced=True)
-    query = request.args.get("q", "")[:160].strip()
+    advanced = request.args.get("advanced") == "1"
+    query = request.args.get("q", "")[:500 if advanced else 160].strip()
     if not query:
-        return render_template("find.html", query=query, values=values)
+        return render_template("find.html", query=query, values=values, advanced=advanced, show_library=True,
+                               saved_recipes=list(recipe_bookmarks().values()))
+    if advanced:
+        return render_template("find.html", query=query, values=values, advanced=True)
     bookmarks = recipe_bookmarks()
     saved_recipes = saved_recipe_matches(bookmarks.values(), query)
     web_requested = not saved_recipes or request.args.get("web") == "1"
@@ -191,13 +193,13 @@ def update_recipe_bookmark():
     else:
         abort(400)
 
-    home_url = url_for("home")
     path, _, parameters = request.form.get("return_to", "").partition("?")
     if path == url_for("find"):
-        return redirect(f"{path}?{parameters}#receta-{quote(key, safe=':')}", code=303)
+        target = f"{path}?{parameters}" if parameters else url_for("find", _anchor="recetas-guardadas")
+        return redirect(target, code=303)
     if path == url_for("recipes_page"):
-        return redirect(path, code=303)
-    return redirect(home_url + "#recetas-guardadas", code=303)
+        return redirect(url_for("find", _anchor="recetas-guardadas"), code=303)
+    return redirect(url_for("home", _anchor="recetas-guardadas"), code=303)
 
 
 @app.get("/catalogo")
@@ -234,8 +236,8 @@ def adapt_search():
 def recipes_page():
     query = request.args.get("q", "")[:160].strip()
     if query:
-        return redirect(url_for("find", q=query))
-    return render_template("recipes.html", recipes=list(recipe_bookmarks().values()))
+        return redirect(url_for("find", q=query, web=request.args.get("web")))
+    return redirect(url_for("find", _anchor="recetas-guardadas"))
 
 
 @lru_cache(maxsize=1)

@@ -17,12 +17,6 @@
 </div>
 {% endmacro %}
 
-{% macro compact_search_form(query='', label=_('Busca un ingrediente o receta'), placeholder=_('Ingrediente o receta')) %}
-<form action="{{ url_for('find') }}" method="get" role="search">
-  {{ compact_search_fields(query, label, placeholder) }}
-</form>
-{% endmacro %}
-
 {% macro compact_search_fields(query='', label=_('Busca un ingrediente o receta'), placeholder=_('Ingrediente o receta'), maxlength=160, search_label=_('Buscar')) %}
 <div class="flex items-stretch gap-2">
   <label class="sr-only" for="site-search">{{ label }}</label>

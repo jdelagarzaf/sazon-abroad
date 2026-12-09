@@ -40,7 +40,7 @@ class SitePreferencesTests(unittest.TestCase):
         italian = self.save_settings(language="it", city="Torino").get_data(as_text=True)
         self.assertIn("Impostazioni salvate", italian)
         self.assertIn('value="Torino"', italian)
-        self.assertIn('<html lang="it">', self.client.get("/recetas").get_data(as_text=True))
+        self.assertIn('<html lang="it">', self.client.get("/busqueda").get_data(as_text=True))
         spanish = self.save_settings(language="es")
         self.assertIn("Configuración guardada", spanish.get_data(as_text=True))
         self.assertIn('<html lang="en">', app.test_client().get("/").get_data(as_text=True))

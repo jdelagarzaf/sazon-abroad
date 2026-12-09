@@ -22,7 +22,7 @@ Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) 
 
 ## Recetas propias y tiendas
 
-En **Recipes** puedes abrir las recetas web que guardaste en este navegador. Revisa cantidades, consulta nombres locales y sustituciones con IA, y prepara una lista que agrupa cantidades compatibles. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
+En **Search & recipes**, abre una tarjeta de **Saved recipes** para revisar cantidades, consultar nombres locales y sustituciones con IA, o preparar una lista de compra. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
 
 Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Los títulos y los nombres de los ingredientes se conservan. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En el carrito puedes elegir comercios del catálogo italiano o introducir dominios de comercios de otros países.
 
@@ -85,7 +85,7 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 
 El buscador de **Inicio** consulta tus recetas guardadas. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
+En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Saved recipes** en **Search & recipes** y en Inicio abren la copia editable.
 
 ## Evaluación
 
