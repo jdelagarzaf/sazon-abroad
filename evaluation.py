@@ -1,4 +1,4 @@
-"""Run the labeled retrieval benchmark from the CLI or web app."""
+"""Run the historical ingredient retrieval benchmark from the CLI."""
 
 import argparse
 import csv

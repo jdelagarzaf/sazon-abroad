@@ -1,10 +1,8 @@
 """Flask routes for Sazón Abroad."""
 
-from functools import lru_cache
 from pathlib import Path
 from time import time
 from urllib.parse import urlencode
-import json
 
 from dotenv import load_dotenv
 
@@ -15,10 +13,7 @@ from adaptation import AdaptationRequest, AdaptationService
 from local_model import ModelError, ModelSettings, OllamaClient
 from localization import translate
 
-from evaluation import DEVELOPMENT_PATH, FINAL_PATH, GROUPS, SNAPSHOT_PATH, evaluate, evaluate_final, load_cases
-from ingredient_views import CATALOG_PATH, get_catalog
 from recipe_discovery import saved_recipe_matches, search_web_recipes
-from search import METHODS
 from recipe_routes import bookmark_store, cart_store, check_csrf, csrf_token, import_web_bookmark, owner, session_key, workspace
 from site_preferences import (COUNTRY_SUGGESTIONS, INGREDIENT_LANGUAGES, SITE_LANGUAGES, has_shopping_preferences,
                               interface_language, preferences, read_preferences, recipe_context)
@@ -38,35 +33,6 @@ app.jinja_env.globals.update(
     _=translate,
     interface_language=interface_language,
 )
-
-METRICS = {
-    "top1": "Top-1 Accuracy",
-    "recall_at_3": "Recall@3",
-    "no_result": "Abstención correcta",
-    "context": "Acierto contextual",
-}
-KINDS = {
-    "exacta": "Nombre exacto",
-    "alias": "Alias",
-    "prefijo": "Prefijo",
-    "errata": "Errata",
-    "palabras": "Palabras reordenadas u omitidas",
-    "contexto": "Uso culinario",
-    "sin resultado": "Fuera del catálogo",
-}
-FINAL_METRICS = {
-    **METRICS,
-    "no_substitute": "Abstención contextual correcta",
-    "adjustment_coverage": "Cobertura de ajustes",
-}
-FINAL_KINDS = {
-    "identidad": "Identidad",
-    "contexto": "Sustitución por uso",
-    "ajuste": "Sustitución con ajustes",
-    "sin sustituto": "Sin sustituto apropiado",
-    "sin resultado": "Fuera del catálogo",
-}
-
 
 def recipe_bookmarks():
     identity = session.get("recipe_owner")
@@ -238,76 +204,6 @@ def recipes_page():
     if query:
         return redirect(url_for("find", q=query, web=request.args.get("web")))
     return redirect(url_for("find", _anchor="recetas-guardadas"))
-
-
-@lru_cache(maxsize=1)
-def benchmark(catalog_revision, cases_revision):
-    catalog, index = get_catalog()
-    return evaluate(catalog, load_cases(), engine=index)
-
-
-@lru_cache(maxsize=len(GROUPS) + 1)
-def final_benchmark(snapshot_revision, cases_revision, development_revision, group):
-    return evaluate_final(group)
-
-
-@app.get("/evaluacion")
-def evaluation_page():
-    final = request.args.get("dataset") != "desarrollo"
-    group = request.args.get("group", "")
-    if not final or group not in GROUPS:
-        group = ""
-    development_revision = DEVELOPMENT_PATH.stat().st_mtime_ns
-    if final:
-        result = final_benchmark(
-            SNAPSHOT_PATH.stat().st_mtime_ns, FINAL_PATH.stat().st_mtime_ns, development_revision, group,
-        )
-        metrics, kinds = FINAL_METRICS, FINAL_KINDS
-        methods = [row["method"] for row in result["summary"]]
-        names, sources = result["names"], result["sources"]
-    else:
-        catalog, _ = get_catalog()
-        result = benchmark(CATALOG_PATH.stat().st_mtime_ns, development_revision)
-        metrics, kinds = METRICS, KINDS
-        methods = list(METHODS.values())
-        names = {item["id"]: item["name_es"] for item in catalog["ingredients"]}
-        sources = {}
-    metric = request.args.get("metric", "top1")
-    if metric not in metrics:
-        metric = "top1"
-    method = request.args.get("method")
-    if method not in methods:
-        method = methods[-1]
-    kind = request.args.get("kind", "")
-    if kind not in kinds:
-        kind = ""
-    errors = request.args.get("errors") == "1"
-    rows = [
-        row for row in result["details"]
-        if row["method"] == method and (not kind or row["kind"] == kind)
-        and (not errors or not row["correct"])
-    ]
-    counts = {
-        "top1": result["answerable"], "recall_at_3": result["answerable"],
-        "no_result": result["count"] - result["answerable"], "context": result["contextual"],
-        "no_substitute": result["contextual_abstentions"],
-        "adjustment_coverage": result["required_adjustments"],
-    }
-    return render_template(
-        "evaluation.html", result=result, rows=rows, names=names, sources=sources, counts=counts,
-        metrics=metrics, metric=metric, methods=methods, method=method, kinds=kinds, kind=kind,
-        errors=errors, final=final, groups=GROUPS, group=group,
-    )
-
-
-@app.get("/evaluacion/ia-local")
-def local_evaluation_page():
-    path = Path(__file__).resolve().parent / "docs" / "local-ai-results.json"
-    try:
-        report = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        report = None
-    return render_template("local_evaluation.html", report=report)
 
 
 @app.errorhandler(500)

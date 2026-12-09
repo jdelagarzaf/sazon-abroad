@@ -344,12 +344,17 @@ class AdaptationRouteTests(unittest.TestCase):
             client.assert_not_called()
             web.assert_not_called()
         with patch("app.search_web_recipes", return_value=[]):
-            for path in ["/", "/busqueda", "/busqueda?q=jitomate", "/evaluacion"]:
+            for path in ["/", "/busqueda", "/busqueda?q=jitomate"]:
                 self.assertEqual(self.browser.get(path).status_code, 200)
             redirected = self.browser.get("/catalogo?ingredient=chile_poblano", follow_redirects=True)
             self.assertEqual(redirected.request.path, "/busqueda")
             self.assertIn('value="chile poblano"', redirected.get_data(as_text=True))
             self.assertNotIn('href="/catalogo"', redirected.get_data(as_text=True))
+
+    def test_historical_evaluation_is_outside_the_app(self):
+        self.assertNotIn('href="/evaluacion"', self.browser.get("/").get_data(as_text=True))
+        for path in ("/evaluacion", "/evaluacion/ia-local"):
+            self.assertEqual(self.browser.get(path).status_code, 404)
 
     def test_generation_shows_unverified_result_and_escapes_model_text(self):
         response = {"result": {**proposal(), "summary": "<script>alert(1)</script>"},

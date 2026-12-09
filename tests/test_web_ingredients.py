@@ -19,7 +19,7 @@ class WebIngredientTests(unittest.TestCase):
             "TESTING": True, "RECIPE_DB": self.recipes, "SEARCH_DB": directory / "search.sqlite",
         }))
         self.enterContext(patch.dict("os.environ", {"TAVILY_API_KEY": "fixture-key", "SAZON_SEARCH_DAILY_LIMIT": "1"}))
-        self.enterContext(patch("app.get_catalog", side_effect=AssertionError("live lookup read the catalog")))
+        self.enterContext(patch("ingredient_views.get_catalog", side_effect=AssertionError("live lookup read the catalog")))
         self.client = app.test_client()
         self.source = "https://example.com/cheese"
         self.rows = [

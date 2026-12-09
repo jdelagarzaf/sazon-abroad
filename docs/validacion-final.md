@@ -32,7 +32,7 @@ El buscador documental se registra como línea base separada: puede recuperar fi
 
 Las cinco recetas comprueban extracción, cantidades originales, consolidación, pasos y, con `--translate-recipes`, traducciones reales. La conservación de una cantidad no demuestra que la traducción o una técnica sean correctas. No hay sustituciones automáticas en estas recetas reservadas.
 
-La nueva pantalla **Evaluación → Evaluación separada de IA local** presenta el informe de `docs/local-ai-results.json`. Los resultados medidos se completan al final de este documento.
+La pantalla **Evaluación → Evaluación separada de IA local** presentaba este informe. El [archivo de evaluación](evaluation-archive.md) conserva los resultados y enlaza los datos originales.
 
 ## Revisión humana pendiente
 

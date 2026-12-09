@@ -87,17 +87,11 @@ El buscador de **Inicio** consulta tus recetas guardadas. Si no encuentra una re
 
 En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Saved recipes** en **Search & recipes** y en Inicio abren la copia editable.
 
-## Evaluación
+## Evaluación histórica
 
-La sección **Evaluación** compara el catálogo base con el ampliado sobre 36 consultas finales. En **Desarrollo** están las 40 consultas de regresión. Puedes filtrar por dificultad e inspeccionar los resultados por consulta.
-
-```powershell
-.\.venv\Scripts\python evaluation.py --final
-```
+El [archivo de evaluación](docs/evaluation-archive.md) conserva los resultados del catálogo local y las pruebas de Ollama, con los datos originales y los comandos para repetir las mediciones.
 
 Las comprobaciones de regresión se ejecutan con `python -m unittest discover -s tests` en el entorno del proyecto.
-
-Consulta las definiciones de las métricas, los límites del conjunto de desarrollo y cómo registrar la revisión culinaria en la [metodología](docs/methodology.md). El [plan del catálogo semántico](docs/semantic-catalog.md) explica cómo ampliar y revisar las fichas.
 
 ## Publicar la aplicación Flask
 
