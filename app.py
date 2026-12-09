@@ -16,12 +16,9 @@ from local_model import ModelError, ModelSettings, OllamaClient
 from localization import translate
 
 from evaluation import DEVELOPMENT_PATH, FINAL_PATH, GROUPS, SNAPSHOT_PATH, evaluate, evaluate_final, load_cases
-from ingredient_views import (
-    CATALOG_PATH, EVIDENCE_LABELS, PROPERTY_LABELS, REFERENCE_LABELS, VERIFICATION_LABELS,
-    get_catalog, group_relation_cards, load_photos,
-)
+from ingredient_views import CATALOG_PATH, get_catalog
 from recipe_discovery import saved_recipe_matches, search_web_recipes
-from search import METHODS, normalize
+from search import METHODS
 from recipe_routes import bookmark_store, cart_store, check_csrf, csrf_token, import_web_bookmark, owner, session_key, workspace
 from site_preferences import (COUNTRY_SUGGESTIONS, INGREDIENT_LANGUAGES, SITE_LANGUAGES, has_shopping_preferences,
                               interface_language, preferences, read_preferences, recipe_context)
@@ -37,10 +34,6 @@ adaptation_service = AdaptationService()
 app.extensions["adaptation_service"] = adaptation_service
 app.register_blueprint(workspace)
 app.jinja_env.globals.update(
-    verification_labels=VERIFICATION_LABELS,
-    reference_labels=REFERENCE_LABELS,
-    evidence_labels=EVIDENCE_LABELS,
-    property_labels=PROPERTY_LABELS,
     csrf_token=csrf_token,
     _=translate,
     interface_language=interface_language,
@@ -169,27 +162,9 @@ def find():
                     saved_recipes.append(bookmarks[key])
         except StoreSearchError as error:
             web_error = str(error)
-    catalog, index = get_catalog()
-    lookup = index.lookup(query)
-    matches = {hit.ingredient["id"]: hit.ingredient for hit in lookup.hits}
-    selected = request.args.get("ingredient")
-    if selected not in matches:
-        selected = next(iter(matches), None)
-    groups = group_relation_cards(index.relations_for(selected, lookup.use)) if selected and (not lookup.context or lookup.use) else []
-    context = catalog["uses"][lookup.use]["label"] if lookup.use else lookup.context
-    gaps = matches.get(selected, {}).get("substitution_gaps", {})
-    gaps = [
-        (catalog["uses"][use]["label"], gap) for use, gap in gaps.items()
-        if not lookup.context or lookup.use == use
-    ]
     return render_template(
-        "find.html", query=query, values=values, lookup=lookup, matches=matches, selected=selected,
-        context=context, sources=catalog["sources"], photos=load_photos(),
-        saved_recipes=saved_recipes, web_requested=web_requested,
+        "find.html", query=query, values=values, saved_recipes=saved_recipes, web_requested=web_requested,
         web_recipes=web_recipes, web_error=web_error, google_url=google_url,
-        substitutes=[cards for cards in groups if cards[0]["type"] == "culinary_substitute"],
-        warnings=[cards for cards in groups if cards[0]["type"] == "not_equivalent"],
-        gaps=gaps,
     )
 
 
@@ -226,27 +201,9 @@ def update_recipe_bookmark():
 
 
 @app.get("/catalogo")
-def catalog_page():
-    catalog, index = get_catalog()
-    ingredients = [item for item in catalog["ingredients"] if item["scope"] == "México"]
-    categories = sorted({item["category"] for item in ingredients})
-    statuses = [status for status in VERIFICATION_LABELS if any(item["verification"] == status for item in ingredients)]
-    category = request.args.get("category", "")
-    status = request.args.get("status", "")
-    options = sorted(
-        (item for item in ingredients
-         if (not category or item["category"] == category) and (not status or item["verification"] == status)),
-        key=lambda item: normalize(item["name_es"]),
-    )
-    selected = next((item for item in options if item["id"] == request.args.get("ingredient")), None)
-    groups = group_relation_cards(index.relations_for(selected["id"])) if selected else []
-    return render_template(
-        "catalog.html", options=options, selected=selected, categories=categories, statuses=statuses,
-        category=category, status=status, total=len(ingredients), sources=catalog["sources"],
-        uses=catalog["uses"],
-        substitutes=[cards for cards in groups if cards[0]["type"] == "culinary_substitute"],
-        warnings=[cards for cards in groups if cards[0]["type"] == "not_equivalent"],
-    )
+def legacy_catalog():
+    query = request.args.get("q") or request.args.get("ingredient", "").replace("_", " ")
+    return redirect(url_for("find", q=query[:160] or None, advanced=1 if query else None))
 
 
 @app.get("/adaptar")
@@ -260,9 +217,8 @@ def adapt_search():
     response, error, error_code, status = None, None, None, 200
     try:
         context = AdaptationRequest.from_mapping(values)
-        catalog, index = get_catalog()
         client = OllamaClient(ModelSettings.from_env())
-        response = adaptation_service.adapt(context, catalog, index, client)
+        response = app.extensions["adaptation_service"].adapt_web(context, client, app.config.get("SEARCH_DB"))
     except ValueError as exc:
         error, error_code, status = str(exc), "input", 400
     except ModelError as exc:

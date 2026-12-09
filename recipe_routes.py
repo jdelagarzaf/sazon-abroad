@@ -1,6 +1,7 @@
 """Recipe workspace routes. Local drafts are scoped to the browser session."""
 from copy import deepcopy
 from dataclasses import asdict
+from functools import partial
 from hashlib import sha256
 import hmac
 import os
@@ -11,12 +12,11 @@ from uuid import uuid4
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from adaptation import AdaptationRequest
-from ingredient_views import get_catalog
 from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_steps import StepTranslations, translate_steps
-from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH, apply_catalog_option, catalog_recommendations,
+from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
 from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search
 from store_prices import estimates, format_euros, price_sources, price_target, refresh_prices
@@ -73,6 +73,11 @@ def check_csrf():
 
 def store():
     return DraftStore(current_app.config.get("RECIPE_DB"))
+
+
+def ingredient_adapter():
+    service = current_app.extensions["adaptation_service"]
+    return partial(service.adapt_web, search_path=current_app.config.get("SEARCH_DB"))
 
 
 def bookmark_store():
@@ -299,15 +304,10 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
     context = draft["context"]
     if cuisine and not has_shopping_preferences() and not normalize(cuisine).startswith("mexican"):
         context["origin_country"] = "Sin especificar"
-    catalog, index = get_catalog()
     for row in draft["rows"]:
         row["use"] = recipe_use(draft["title"], cuisine)
         if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
             row["local_name"] = row["name"]
-        elif context["source_language"] == "es" and context["target_language"] == "it":
-            lookup = index.lookup(row["name"], limit=2, method="exact")
-            if len(lookup.hits) == 1:
-                row["local_name"] = lookup.hits[0].ingredient.get("name_it") or ""
     draft_id = web_draft_id(identity, recipe["key"])
     draft, created = database.create_once(identity, draft, draft_id)
     if created:
@@ -315,11 +315,11 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
                                         photo_url=source.get("photo_url"), cuisine=cuisine)
     pending = {row["id"] for row in draft["rows"] if not row.get("local_name")}
     if created and pending:
-        service = current_app.extensions["adaptation_service"]
+        adapt = ingredient_adapter()
 
         def generate(data, progress):
             client = OllamaClient(ModelSettings.from_env())
-            return propose_draft(data, service, catalog, index, client, progress, pending)
+            return propose_draft(data, adapt, client, progress, pending)
 
         try:
             start_job(draft, generate, database=database)
@@ -462,10 +462,9 @@ def edit(draft_id):
                 if action == "row_add_generate":
                     created_row_id = row_id
                 if action in {"generate", "row_generate", "row_regenerate", "row_add_generate"}:
-                    catalog, index = get_catalog()
-                    service, client = current_app.extensions["adaptation_service"], OllamaClient(ModelSettings.from_env())
+                    adapt, client = ingredient_adapter(), OllamaClient(ModelSettings.from_env())
                     targets = {row_id} if action != "generate" else None
-                    start_job(draft, lambda data, progress: propose_draft(data, service, catalog, index, client, progress, targets))
+                    start_job(draft, lambda data, progress: propose_draft(data, adapt, client, progress, targets))
                     if action in {"row_generate", "row_add_generate"}:
                         return redirect(url_for("workspace.edit", draft_id=draft_id, edit=row_id), code=303)
             elif action in {"save", "translate", "add", "remove"}:
@@ -507,22 +506,20 @@ def edit(draft_id):
                 updated.update(stores=None, error=None, status="editable")
                 draft = store().save(owner(), updated, draft["revision"])
                 if action == "translate":
-                    catalog, index = get_catalog()
-                    service = current_app.extensions["adaptation_service"]
+                    adapt = ingredient_adapter()
                     client = OllamaClient(ModelSettings.from_env())
-                    start_job(draft, lambda data, progress: translate_draft(data, service, catalog, index, client, progress))
+                    start_job(draft, lambda data, progress: translate_draft(data, adapt, client, progress))
             elif action == "alternative":
                 row_id = request.form.get("row")
                 row = next((row for row in draft["rows"] if row["id"] == row_id), None)
                 if not row or not row.get("use"):
                     raise ValueError("Guarda un uso o platillo para este ingrediente antes de pedir alternativas.")
-                catalog, index = get_catalog()
-                service, client = current_app.extensions["adaptation_service"], OllamaClient(ModelSettings.from_env())
+                adapt, client = ingredient_adapter(), OllamaClient(ModelSettings.from_env())
                 def generate(data, progress):
                     target = next(row for row in data["rows"] if row["id"] == row_id)
                     progress("Buscando una alternativa para " + target["name"])
-                    target["adaptation"] = service.adapt(AdaptationRequest.from_mapping({**data["context"], "query": target["name"],
-                        "culinary_use": target["use"], "preparation": target.get("preparation", "")}), catalog, index, client)
+                    target["adaptation"] = adapt(AdaptationRequest.from_mapping({**data["context"], "query": target["name"],
+                        "culinary_use": target["use"], "preparation": target.get("preparation", "")}), client)
                     return data
                 start_job(draft, generate)
             elif action == "choose":
@@ -539,16 +536,6 @@ def edit(draft_id):
                     row.update(selected_name=alternatives[int(selected)]["local_name"], selected_index=int(selected),
                                selected_amount=bounded(request.form.get("sub_amount", ""), 100, "cantidad del sustituto"))
                 draft["stores"] = None
-                draft = store().save(owner(), draft, draft["revision"])
-            elif action == "catalog_option":
-                catalog, index = get_catalog()
-                row_id = request.form.get("row")
-                option = catalog_recommendations(draft, catalog, index).get(row_id)
-                if not option:
-                    raise ValueError("Esta alternativa de la receta ya no está disponible.")
-                row = next(row for row in draft["rows"] if row["id"] == row_id)
-                apply_catalog_option(row, option, catalog)
-                draft.update(stores=None, error=None, status="ready")
                 draft = store().save(owner(), draft, draft["revision"])
             elif action == "stores":
                 start_job(draft, prepare_store_search(draft), kind="search")
@@ -575,11 +562,9 @@ def edit(draft_id):
                 dialog_id = created_row_id
                 error = "El ingrediente se guardó, pero no se pudo generar: " + error
             modal_values = request.form if dialog_id else None
-    catalog, index = get_catalog()
     translation = step_translation(draft, schedule=request.method == "GET")
     return render_template("recipe_workspace.html", draft=draft, shopping=shopping_list(draft), error=error,
                            ingredient_notes=ingredient_notes, dialog_id=dialog_id, modal_values=modal_values,
-                           catalog_options=catalog_recommendations(draft, catalog, index),
                            manual_search=manual_search, step_translation=translation), 400 if error else 200
 
 
@@ -717,12 +702,6 @@ def cart_add(draft_id):
     return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
 
 
-def cart_catalog_options(shopping, options):
-    return {cart_item_key(item): options[item["rows"][0]] for item in shopping
-            if all(row_id in options for row_id in item["rows"])
-            and len({options[row_id]["to"] for row_id in item["rows"]}) == 1}
-
-
 def cart_plan(draft, shopping):
     stored = draft.get("stores")
     return purchase_plan(shopping, stored, configured_retailers(draft),
@@ -766,21 +745,12 @@ def cart():
                               language=draft["context"]["target_language"])
                 draft["store_assignments"] = pins
                 database.save(owner(), draft, draft["revision"])
-            elif action in {"remove", "clear", "location", "catalog_option"}:
-                if action in {"remove", "catalog_option"}:
+            elif action in {"remove", "clear", "location"}:
+                if action == "remove":
                     item = next((item for item in cart_items(draft) if cart_item_key(item) == request.form.get("item")), None)
                     if not item:
                         raise ValueError("Ese producto ya no está en el carrito. Recarga la página.")
-                    if action == "remove":
-                        draft["rows"] = [row for row in draft["rows"] if row["id"] not in item["rows"]]
-                    else:
-                        catalog, index = get_catalog()
-                        options = catalog_recommendations(draft, catalog, index)
-                        if cart_item_key(item) not in cart_catalog_options([item], options):
-                            raise ValueError("Esta alternativa de la receta ya no está disponible.")
-                        for row in draft["rows"]:
-                            if row["id"] in item["rows"]:
-                                apply_catalog_option(row, options[row["id"]], catalog)
+                    draft["rows"] = [row for row in draft["rows"] if row["id"] not in item["rows"]]
                 elif action == "clear":
                     draft["rows"] = []
                     draft["checklist_id"] = uuid4().hex
@@ -799,7 +769,6 @@ def cart():
             error = str(exc)
             draft = get_cart()
     shopping = cart_items(draft)
-    catalog, index = get_catalog()
     preferences = draft.get("store_preferences", {"ids": [row["id"] for row in retailer_options(draft["context"]["destination_country"]) if row["id"] in DEFAULT_PREFERENCES], "custom": "", "allow_other": True})
     if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
         preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
@@ -814,7 +783,6 @@ def cart():
             sections.append({"store": None, "items": remaining})
     return render_template("shopping_cart.html", draft=draft, shopping=shopping, error=error,
         cart_item_key=cart_item_key, cart_sections=sections, cart_grouped=grouped,
-        catalog_options=cart_catalog_options(shopping, catalog_recommendations(draft, catalog, index)),
         allocations={row["name"]: row for row in plan["rows"]},
         pricing=estimates(plan, price_quotes, shopping, sources), format_euros=format_euros,
         prices_checked=bool(price_quotes), prices_available=any(sources.values()),

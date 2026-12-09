@@ -160,19 +160,21 @@ class CartTests(unittest.TestCase):
         self.assertNotIn('1,89 € · precio publicado', reassigned)
         self.assertIn('0 de 2 con precio', reassigned)
 
-    def test_existing_cart_can_apply_a_culinary_option_and_find_a_specialty_listing(self):
+    def test_existing_cart_keeps_a_culinary_option_and_finds_a_specialty_listing(self):
         draft = extract_recipe('Chilaquiles verdes\nIngredientes\n600 g de Tomatillo')
         draft.update(source_recipe='chilaquiles_verdes', status='ready')
         tomato = draft['rows'][0]
         tomato.update(imported=True, local_name='tomatillo', use=draft['title'])
+        adjustment = 'Escurre los tomatillos y licúalos directamente. Ajusta la sal al final.'
+        tomato.update(selected_name='Tomatillos interi in scatola', selected_index=0,
+                      selected_amount='600 g de tomatillos escurridos',
+                      adaptation={'result': {'alternatives': [{'adjustment': adjustment}]}})
         recipe = DraftStore(self.path).create(self.owner, draft)
         self.add(recipe, tomato['id'])
         cart = self.carts.current(self.owner)
-        self.assertIn('Usar Tomatillos interi in scatola en el carrito', self.client.get('/mi-carrito').get_data(as_text=True))
-        self.assertEqual(self.post(action='catalog_option', item=cart_item_key(cart_items(cart)[0])).status_code, 303)
-        updated = self.carts.current(self.owner)
-        self.assertEqual(cart_items(updated)[0]['amount'], '600 g de tomatillos escurridos')
-        self.assertIn('Escurre los tomatillos y licúalos directamente. Ajusta la sal al final.', cart_items(updated)[0]['notes'])
+        self.assertIn('Tomatillos interi in scatola', self.client.get('/mi-carrito').get_data(as_text=True))
+        self.assertEqual(cart_items(cart)[0]['amount'], '600 g de tomatillos escurridos')
+        self.assertIn(adjustment, cart_items(cart)[0]['notes'])
         self.assertEqual(DraftStore(self.path).get(self.owner, recipe['id'])['revision'], recipe['revision'])
 
         def search(product, _city, _country, _language, domains):

@@ -344,13 +344,17 @@ class AdaptationRouteTests(unittest.TestCase):
             client.assert_not_called()
             web.assert_not_called()
         with patch("app.search_web_recipes", return_value=[]):
-            for path in ["/", "/busqueda?q=jitomate", "/catalogo", "/recetas", "/evaluacion"]:
+            for path in ["/", "/busqueda?q=jitomate", "/recetas", "/evaluacion"]:
                 self.assertEqual(self.browser.get(path).status_code, 200)
+            redirected = self.browser.get("/catalogo?ingredient=chile_poblano", follow_redirects=True)
+            self.assertEqual(redirected.request.path, "/busqueda")
+            self.assertIn('value="chile poblano"', redirected.get_data(as_text=True))
+            self.assertNotIn('href="/catalogo"', redirected.get_data(as_text=True))
 
     def test_generation_shows_unverified_result_and_escapes_model_text(self):
         response = {"result": {**proposal(), "summary": "<script>alert(1)</script>"},
                     "sources": {}, "model": "test", "elapsed_seconds": 0.1, "cached": False}
-        with patch("app.adaptation_service.adapt", return_value=response) as adapt, patch("app.search_web_recipes") as web:
+        with patch("app.adaptation_service.adapt_web", return_value=response) as adapt, patch("app.search_web_recipes") as web:
             page = self.browser.post("/busqueda", data={
                 "mode": "adapt", "q": "hojas de curry", "culinary_use": "guiso",
                 "preparation": "fresco", "restrictions": "vegano",
@@ -365,7 +369,7 @@ class AdaptationRouteTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", page.get_data(as_text=True))
 
     def test_regular_search_submits_only_the_query_to_the_existing_results_route(self):
-        with patch("app.adaptation_service.adapt") as adapt, patch("app.search_web_recipes", return_value=[]) as web:
+        with patch("app.adaptation_service.adapt_web") as adapt, patch("app.search_web_recipes", return_value=[]) as web:
             page = self.browser.post("/busqueda", data={"q": "Chilaquiles", "restrictions": "vegano"}, follow_redirects=True)
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page.request.args.to_dict(), {"q": "Chilaquiles"})
@@ -373,16 +377,16 @@ class AdaptationRouteTests(unittest.TestCase):
         adapt.assert_not_called()
         web.assert_called_once()
 
-    def test_failures_preserve_query_and_offer_catalog_without_remote_fallback(self):
+    def test_model_failures_preserve_query_for_retry(self):
         for code, expected in [("unavailable", 503), ("timeout", 504), ("invalid_response", 502)]:
-            with patch("app.adaptation_service.adapt", side_effect=ModelError(code, "Prueba de fallo")):
+            with patch("app.adaptation_service.adapt_web", side_effect=ModelError(code, "Prueba de fallo")):
                 page = self.browser.post("/busqueda", data={"mode": "adapt", "q": "hojas de curry"})
             self.assertEqual(page.status_code, expected)
             self.assertIn('value="hojas de curry"', page.get_data(as_text=True))
             self.assertIn("Búsqueda avanzada", page.get_data(as_text=True))
 
     def test_bad_input_is_rejected_before_inference(self):
-        with patch("app.adaptation_service.adapt") as adapt:
+        with patch("app.adaptation_service.adapt_web") as adapt:
             self.assertEqual(self.browser.post("/busqueda", data={"mode": "adapt", "q": " "}).status_code, 400)
             self.assertEqual(self.browser.post("/busqueda", data={"mode": "adapt", "q": "a" * 501}).status_code, 400)
             adapt.assert_not_called()
@@ -394,7 +398,7 @@ class AdaptationRouteTests(unittest.TestCase):
                       "adjustment": None, "limitation": "Cambia el sabor.", "source_ids": []}]}
         response = {"result": result, "sources": {}, "model": "test", "elapsed_seconds": 1,
                     "cached": False, "name_only": False}
-        with patch("app.adaptation_service.adapt", return_value=response):
+        with patch("app.adaptation_service.adapt_web", return_value=response):
             page = self.browser.post("/busqueda", data={"mode": "adapt", "q": "poblano para rajas"})
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)

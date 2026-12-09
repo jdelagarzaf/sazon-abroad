@@ -50,7 +50,7 @@ class SitePreferencesTests(unittest.TestCase):
 
     def test_site_language_and_shopping_language_are_independent(self):
         self.save_settings(language="it", destination_country="Germania", city="Berlin")
-        with patch("app.adaptation_service.adapt", side_effect=ValueError("test")) as adapt:
+        with patch("app.adaptation_service.adapt_web", side_effect=ValueError("test")) as adapt:
             self.client.post("/busqueda", data={"mode": "adapt", "q": "Chile poblano", "destination_country": "Italia"})
         context = adapt.call_args.args[0]
         self.assertEqual((context.ui_language, context.target_language, context.city), ("it", "de", "Berlin"))

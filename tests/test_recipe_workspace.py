@@ -68,6 +68,8 @@ class RecipeRouteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.enterContext(patch("recipe_routes.step_translation", return_value={}))
+        self.enterContext(patch("adaptation.web_ingredient_evidence",
+                                return_value={"ingredients": [], "sources": {}, "web_snippets": {}}))
         app.config.update(TESTING=True, RECIPE_DB=str(Path(self.temp.name) / "recipes.sqlite"),
                           SEARCH_DB=str(Path(self.temp.name) / "search.sqlite"))
         self.previous_service = app.extensions["adaptation_service"]
@@ -269,7 +271,7 @@ class RecipeRouteTests(unittest.TestCase):
 
     def test_global_send_selects_first_and_modal_can_change_proposal(self):
         draft = self.create()
-        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt", return_value=self.proposal()):
+        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt_web", return_value=self.proposal()):
             response = self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "generate"})
         self.assertEqual(response.status_code, 303)
         draft = self.get()
@@ -291,7 +293,7 @@ class RecipeRouteTests(unittest.TestCase):
         draft = self.create()
         draft["rows"].append({"id": "other", "name": "sal", "amount": "1 g", "local_name": "sale", "use": "", "preparation": ""})
         draft = DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
-        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt", return_value=self.proposal()) as adapt:
+        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt_web", return_value=self.proposal()) as adapt:
             response = self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "row_generate", "row": draft["rows"][0]["id"], "name": "Colinabo fresco", "amount": "300 g", "use": "sopa", "preparation": "fresco"})
         self.assertIn('edit=', response.location)
         self.assertEqual(adapt.call_count, 1)
@@ -308,7 +310,7 @@ class RecipeRouteTests(unittest.TestCase):
                    selected_name="sedano rapa", selected_index=0, selected_amount="120 g")
         draft["rows"].append({"id": "other", "name": "sal", "amount": "1 g", "local_name": "sale", "use": "", "preparation": ""})
         draft = DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
-        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt", return_value=self.proposal()) as adapt:
+        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt_web", return_value=self.proposal()) as adapt:
             response = self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"],
                 "action": "row_regenerate", "row": row["id"], "name": "Unsubmitted edit", "amount": "999 g"})
         self.assertEqual(response.status_code, 303)
@@ -332,7 +334,7 @@ class RecipeRouteTests(unittest.TestCase):
         draft["rows"][0].update(local_name="cavolo rapa", adaptation=self.proposal(),
             selected_name="rapa", selected_index=1, selected_amount="120 g")
         draft = DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
-        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt", side_effect=ModelError("offline", "Modelo no disponible.")):
+        with patch("recipe_routes.jobs.submit", side_effect=lambda fn: fn()), patch.object(app.extensions["adaptation_service"], "adapt_web", side_effect=ModelError("offline", "Modelo no disponible.")):
             self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"],
                 "action": "row_regenerate", "row": draft["rows"][0]["id"]})
         current = self.get()

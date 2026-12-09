@@ -23,6 +23,12 @@ class RecipeDiscoveryTests(unittest.TestCase):
         }))
         self.client = spanish_client()
         self.enterContext(patch("recipe_routes.step_translation", return_value={}))
+        self.enterContext(patch("recipe_routes.jobs.submit", side_effect=lambda run: run()))
+        self.enterContext(patch.object(app.extensions["adaptation_service"], "adapt_web", side_effect=self.local_match))
+
+    @staticmethod
+    def local_match(context, client, search_path=None):
+        return {"result": {"kind": "descriptive", "local_name": context.query, "warnings": [], "alternatives": []}, "sources": {}}
 
     def csrf(self):
         with self.client.session_transaction() as session:
@@ -98,6 +104,8 @@ class RecipeDiscoveryTests(unittest.TestCase):
             recipe = self.client.post("/recetas/guardadas", data=form)
             self.assertEqual(recipe.status_code, 303)
             self.assertIn("Expires=", recipe.headers["Set-Cookie"])
+            submit.assert_called_once()
+            submit.call_args.args[0]()
             page = self.client.get(recipe.location).get_data(as_text=True)
             self.assertIn("200 g", page)
             self.assertIn("2 o 3 dientes", page)
@@ -119,7 +127,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertEqual(self.client.post("/recetas/guardadas", data=form).location, recipe.location)
             self.assertIn("250 g", self.client.get(recipe.location).get_data(as_text=True))
             fetch.assert_called_once_with(url)
-            submit.assert_not_called()
+            submit.assert_called_once()
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
             home = self.client.get("/").get_data(as_text=True)
             self.assertIn(f'src="{source_photo}"', home)
@@ -294,8 +302,9 @@ class RecipeDiscoveryTests(unittest.TestCase):
             "kind": "substitute", "local_name": "guajillo",
             "alternatives": [{"local_name": "peperoncino secco"}, {"local_name": "peperoncino dolce"}],
         }}
+        onion = {"result": {"kind": "same_ingredient", "local_name": "cipolla", "warnings": [], "alternatives": []}, "sources": {}}
         with patch("recipe_routes.fetch_web_recipe", return_value=source), patch("recipe_routes.jobs.submit") as submit, \
-                patch.object(app.extensions["adaptation_service"], "adapt", return_value=proposal) as adapt:
+                patch.object(app.extensions["adaptation_service"], "adapt_web", side_effect=[proposal, onion]) as adapt:
             recipe = self.client.post("/recetas/guardadas", data=form)
             self.assertEqual(recipe.status_code, 303)
             self.assertEqual(self.client.get(recipe.location + "/estado").json["status"], "working")
@@ -305,9 +314,8 @@ class RecipeDiscoveryTests(unittest.TestCase):
             submit.assert_called_once()
             adapt.assert_not_called()
             submit.call_args.args[0]()
-            adapt.assert_called_once()
-            self.assertEqual(adapt.call_args.args[0].query, "chile guajillo")
-            self.assertEqual(adapt.call_args.args[0].culinary_use, "Salsa")
+            self.assertEqual([entry.args[0].query for entry in adapt.call_args_list], ["chile guajillo", "cebolla"])
+            self.assertEqual(adapt.call_args_list[0].args[0].culinary_use, "Salsa")
         draft_id = recipe.location.rsplit("/", 1)[-1]
         database = DraftStore(database_path)
         draft = database.get(identity, draft_id)
@@ -327,12 +335,12 @@ class RecipeDiscoveryTests(unittest.TestCase):
         self.assertIn("peperoncino dolce", cart)
         self.assertIn("20 g", cart)
 
-    def test_web_failure_keeps_local_results_available(self):
+    def test_recipe_search_failure_keeps_ingredient_lookup_available(self):
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
             page = self.client.get("/busqueda?q=jitomate").get_data(as_text=True)
         self.assertIn("Tavily no está disponible.", page)
         self.assertNotIn("Guacamole con jitomate", page)
-        self.assertIn("Ingredientes para", page)
+        self.assertIn("Buscar ingredientes", page)
         self.assertIn("Buscar recetas en Google", page)
 
     def test_thumbnail_uses_signed_recipe_url_and_original_image(self):

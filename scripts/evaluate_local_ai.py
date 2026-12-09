@@ -91,7 +91,8 @@ def main():
         recipe_error = None
         if args.translate_recipes:
             try:
-                translate_draft(draft, recipe_service, catalog, index, client, lambda message: print(message, flush=True))
+                translate_draft(draft, lambda context, client: recipe_service.adapt(context, catalog, index, client),
+                                client, lambda message: print(message, flush=True))
             except (ModelError, ValueError) as exc:
                 recipe_error = str(exc)
         else:

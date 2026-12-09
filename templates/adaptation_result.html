@@ -17,7 +17,8 @@
       {% if result.culinary_use %}<p class="text-sm"><strong>{{ _("Uso:") }}</strong> {{ result.culinary_use }}</p>{% endif %}
       {% if result.clarification %}<p class="notice"><strong>{{ _("Para continuar:") }}</strong> {{ result.clarification }}</p>{% endif %}
       {% for warning in result.warnings %}<p class="notice text-sm"><strong>{{ _("Ten en cuenta:") }}</strong> {{ warning }}</p>{% endfor %}
-      <p class="text-sm text-muted">{{ _('Propuesta del catálogo culinario') if adaptation.evidence_status == 'catalog' else _('Propuesta de IA local · pendiente de verificación culinaria') }}.</p>
+      <p class="text-sm text-muted">{{ _('Propuesta de IA con referencias web · pendiente de verificación culinaria') if adaptation.evidence_status == 'web_referenced' else _('Propuesta de IA local · pendiente de verificación culinaria') }}.</p>
+      {% if adaptation.web_error %}<p class="notice text-sm">{{ _("La búsqueda de fuentes no está disponible.") }} {{ _(adaptation.web_error) }}</p>{% endif %}
       {% if not adaptation.name_only %}
         <details class="find-disclosure details-divider"><summary>{{ _("Ver resumen de la adaptación") }}</summary><p class="pt-2">{{ result.summary }}</p></details>
       {% endif %}

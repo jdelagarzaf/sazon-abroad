@@ -28,7 +28,7 @@
       <th scope="row"><div class="recipe-product-heading"><a class="recipe-product-link" href="{{ manual_search(product or row.name,draft.context.city,draft.context.destination_country,draft.context.target_language) }}" target="_blank" rel="noopener noreferrer" title="{{ _("Buscar") }} {{ product or row.name }} {{ _("en la web") }}">{{ product or row.name }}</a>
         {% if notes or row.get('preparation') %}<button type="button" class="recipe-note-trigger" popovertarget="notes-{{ row.id }}" data-ingredient-note aria-label="{{ _("Notas de") }} {{ product or row.name }}" aria-describedby="notes-{{ row.id }}" aria-expanded="false">?</button><div id="notes-{{ row.id }}" class="recipe-note-panel" popover="auto" role="tooltip"><strong>{{ product or row.name }}</strong>{% if row.get('preparation') %}<p>{{ _("Presentación:") }} {{ row.preparation }}</p>{% endif %}{% for note in notes %}<p>{{ _(note) }}</p>{% endfor %}</div>{% endif %}
       </div><span class="recipe-original">{{ row.name if product else _('Propuesta pendiente') }}</span>
-      {% if row.id in catalog_options and not working %}<form method="post" class="mt-1">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button class="text-sm underline" name="action" value="catalog_option">{{ _("Usar") }} {{ catalog_options[row.id].target_name_it }}</button></form>{% endif %}</th>
+      </th>
       <td class="recipe-purchase-amount">
         {{ (row.get('selected_amount') or _('Por confirmar')) if row.get('selected_name') else (row.amount or _('Por confirmar')) }}
         {% if draft.source_web and row.get('selected_name') and row.amount %}<span class="recipe-original">{{ _("Original ·") }} {{ row.amount }}</span>{% endif %}

@@ -12,11 +12,11 @@ python -m venv .venv
 .\.venv\Scripts\python -m flask --app app run --debug
 ```
 
-En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. La app lee `data/catalog.json`, con 78 ingredientes del catálogo mexicano y 15 referencias italianas. En **Catálogo** puedes filtrar por categoría y estado, abrir la ficha o consultar la fuente.
+En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. En **Search** puedes buscar recetas o consultar nombres locales y sustitutos con **Find ingredients**.
 
 ## Adaptación con IA local
 
-En **Search**, abre **Advanced search** para adaptar ingredientes con Ollama. Puedes hacer preguntas libres y añadir el uso, la presentación y las restricciones del ingrediente. El trayecto y los idiomas se configuran en **Settings**. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
+En **Search**, escribe el ingrediente y elige **Find ingredients**. La app consulta fuentes web y Ollama propone nombres locales o sustitutos. **Advanced search** permite añadir el uso, la presentación y las restricciones. El trayecto y los idiomas se configuran en **Settings**. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
 
 Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental y la evaluación histórica siguen disponibles.
 
@@ -47,7 +47,7 @@ npm run build:css
 
 Durante el desarrollo puedes ejecutar `npm run watch:css` en otra terminal. Incluye el CSS regenerado al guardar los cambios en Git.
 
-## Regenerar el catálogo
+## Regenerar los datos de la evaluación histórica
 
 ```powershell
 python scripts/fetch_data.py
@@ -83,19 +83,9 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 
 ## Buscar y guardar recetas
 
-El buscador de **Inicio** consulta tus recetas guardadas y el catálogo de ingredientes. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. Tavily usa la misma `TAVILY_API_KEY`, caché de 24 horas y límite diario que la búsqueda de comercios. Consulta la [guía de configuración de Tavily](docs/comercios.md).
+El buscador de **Inicio** consulta tus recetas guardadas. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La IA local busca en segundo plano un equivalente o un sustituto para los ingredientes pendientes. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
-
-## Fotos de los ingredientes
-
-Las tarjetas cargan miniaturas desde Wikimedia Commons. El repositorio solo guarda las URL y los créditos en `data/photos.json`. Para incorporar las fotos de ingredientes nuevos o actualizar las referencias, ejecuta este comando después de regenerar el catálogo:
-
-```powershell
-python scripts/fetch_photos.py
-```
-
-El script consulta la propiedad P18 de Wikidata y guarda las miniaturas con una licencia compatible. Se pueden elegir archivos de Commons específicos cuando la foto de Wikidata muestra otra variedad o presentación, como un morrón rojo en la ficha donde se sugiere el verde. Las fichas sin foto conservan sus etiquetas, descripciones y fuentes culinarias.
+En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
 
 ## Evaluación
 

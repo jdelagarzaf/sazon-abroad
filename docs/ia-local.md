@@ -1,6 +1,6 @@
 # IA local: instalación y configuración
 
-En **Search** (`/busqueda`), la **búsqueda avanzada** procesa ingredientes y preguntas libres con Ollama. El catálogo México–Italia aporta contexto documental cuando coincide con el trayecto y los idiomas de **Settings**.
+En **Search** (`/busqueda`), **Find ingredients** consulta fuentes web y usa Ollama para interpretar nombres locales y sugerir sustituciones. El país de compra y los idiomas se toman de **Settings**.
 
 ## Ejecutar
 
@@ -73,27 +73,19 @@ El endpoint se configura en el servidor, nunca desde el formulario. No se usan p
 
 ## Consultas y contrato
 
-- Consulta libre hasta 500 caracteres; no requiere un ID del catálogo.
-- País e idioma se indican por separado. México, Italia, `es`, `it` y explicación en `es` son los valores iniciales.
-- Uso, presentación y restricciones son opcionales; el modelo puede pedir aclaración si falta contexto para sustituir.
-- Al cambiar de país, comprueba también el idioma de los nombres locales en **Idiomas y presentación**. Cambiar el país no adivina qué idioma prefieres.
-- Otros trayectos son experimentales. El contenido editorial México–Italia no se reutiliza como respaldo de otros trayectos.
+- Consulta libre hasta 500 caracteres.
+- En **Settings**, los valores iniciales son México como origen, Italia como destino e inglés para la interfaz.
+- En **Advanced search** puedes añadir el uso, la presentación y las restricciones. El servicio web recibe el ingrediente, el país de compra, el plato y la presentación. El campo separado de restricciones se procesa en Ollama.
 
-`local_name` siempre describe el ingrediente original. Los productos distintos van en `alternatives`, con uso, motivo, ajuste y limitación. El resultado distingue identidad, descripción, sustitución y abstención. El esquema de generación separa estos modos para evitar combinaciones contradictorias. La validación del servidor rechaza propiedades adicionales, textos fuera de límites, URLs generadas, IDs de fuentes desconocidos, alternativas duplicadas, confusión entre original y sustituto y sustituciones sin uso declarado. Una pregunta pendiente implica abstención y ninguna alternativa. No puede demostrar por sí sola que una recomendación sea correcta ni que respete una alergia.
+`local_name` siempre describe el ingrediente original. Los productos distintos van en `alternatives`, con uso, motivo, ajuste y limitación. El resultado distingue identidad, descripción, sustitución y abstención. La validación rechaza URLs generadas, referencias desconocidas, alternativas duplicadas y sustituciones sin uso declarado.
 
-Las fuentes se recuperan mediante IDs de los datos locales y sus URL las aporta el servidor. Una comprobación adicional rechaza coincidencias de nombres con relaciones de no equivalencia documentadas para el ingrediente y uso reconocidos. Es una protección limitada a los nombres recuperados, no una verificación semántica completa. Toda propuesta generada se etiqueta como pendiente de verificación, incluso si cita una referencia. El modelo no aporta comercios, stock ni precios: los enlaces comerciales proceden del proveedor web.
-
-Las consultas que solo piden un nombre ya documentado conservan ese par de identidad y no reciben usos ni sustituciones no solicitados. Las advertencias documentales se entregan al modelo en una lista distinta de los sustitutos disponibles, para evitar que las copie como recomendaciones. Una entrada nueva puede usar el conocimiento general del modelo sin inventar referencias.
-
-Las consultas breves de nombre, sin uso, presentación ni restricciones, generan únicamente el término local; el servidor compone y valida el JSON de la ficha. Con identidad documentada se mantiene el nombre mediante el esquema. Para nombres nuevos se pide texto breve sin gramática JSON: las pruebas de desarrollo detectaron traducciones incorrectas al forzarla. Se rechazan respuestas vacías, multilínea, JSON, URL o nombres de más de 120 caracteres. Eso controla forma, no significado. El prompt actual es `culinary-v11`. Otros patrones siguen la ruta completa de adaptación estructurada y requieren evaluación adicional.
-
-Para un uso reconocido con opciones documentadas y sin restricciones expresas, el esquema limita la selección a esos candidatos. Las notas españolas de una opción seleccionada se conservan desde las referencias, incluyendo la ausencia de un ajuste registrado. Si el modelo presenta el término documentado del original como su propio sustituto, se reclasifica como nombre del original. Los ingredientes y usos sin esas opciones conservan la generación abierta, siempre pendiente de verificación. Las restricciones expresas desactivan esa selección cerrada y la sustitución de las notas del modelo por las notas generales.
+La aplicación pasa extractos web a Ollama con IDs de referencia. Se muestran enlaces cuando el modelo cita esos IDs. Cada propuesta sigue pendiente de revisión culinaria. Si faltan fuentes o Tavily falla, la app puede mostrar una sugerencia de Ollama sin referencias. Los enlaces de productos y precios se consultan desde el carrito.
 
 ## Caché y fallos
 
-La caché reside en memoria, dura una hora y conserva como máximo 128 consultas por proceso. Su clave incluye contexto completo, restricciones, presentación, países, idiomas, ciudad, modelo, parámetros, versión del prompt y evidencia documental. Se pierde al reiniciar; no incorpora propuestas al catálogo. Los fallos no se cachean.
+Los extractos de ingredientes se guardan por 24 horas según el ingrediente, el uso, la presentación y el país e idioma de compra. Las respuestas de Ollama se guardan en memoria durante una hora para un máximo de 128 consultas por proceso. Su clave incluye el contexto completo, el modelo y las referencias consultadas.
 
-La inferencia se solicita con **Adapt with AI** en la búsqueda avanzada. Abrir la página o pulsar **Search** no llama al modelo. Si falta el servicio o el modelo, el formulario conserva la consulta. Las respuestas HTTP diferencian entrada inválida (400), salida inválida (502), servicio/modelo/configuración no disponible (503) y timeout (504).
+**Find ingredients** inicia la inferencia. **Find recipes** consulta las recetas guardadas y el buscador web. Si falta Ollama o el modelo devuelve un resultado inválido, el formulario conserva la consulta y sus opciones.
 
 ## Comprobar
 

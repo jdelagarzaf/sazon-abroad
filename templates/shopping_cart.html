@@ -21,7 +21,6 @@
   {% elif prices_checked %}<p class="text-xs text-muted">{{ _("Precio sin confirmar") }}</p>{% endif %}
 </div>
 <form method="post">{{ hidden(draft) }}<input type="hidden" name="item" value="{{ cart_item_key(item) }}"><button class="recipe-icon-button recipe-remove" name="action" value="remove" aria-label="{{ _("Quitar") }} {{ item.name }} {{ _("del carrito") }}" title="{{ _("Quitar del carrito") }}" {% if draft.status == 'working' %}disabled{% endif %}>×</button></form>
-{% set option=catalog_options.get(cart_item_key(item)) %}{% if option and not item.get('hit') and draft.status != 'working' %}<form method="post" class="col-span-full">{{ hidden(draft) }}<input type="hidden" name="item" value="{{ cart_item_key(item) }}"><button class="text-sm underline" name="action" value="catalog_option">{{ _("Usar") }} {{ option.target_name_it }} {{ _("en el carrito") }}</button></form>{% endif %}
 </li>{% endfor %}{% endfor %}</ul>
 {% if cart_grouped and purchase_plan.covered %}<div class="cart-distribution-actions"><button class="button" form="cart-distribution" name="action" value="store_plan">{{ _("Guardar distribución") }}</button><button class="recipe-secondary-button" form="cart-distribution" name="action" value="reset_store_plan">{{ _("Optimizar de nuevo") }}</button></div>{% endif %}
 </section><aside class="cart-sidebar" aria-label="{{ _("Buscar tiendas para la compra") }}">

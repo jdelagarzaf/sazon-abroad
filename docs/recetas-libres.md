@@ -23,7 +23,7 @@ Añade el eneldo.
 5. Los pasos se muestran a la derecha en escritorio y debajo en pantallas pequeñas. El icono **?** de los productos con notas muestra ajustes, limitaciones, presentación y advertencias al pasar el ratón, enfocar con el teclado o pulsarlo. **Escape** cierra la nota; también se cierra al pulsar fuera. Al pulsar el nombre del producto se abre su búsqueda manual en otra pestaña, sin consumir créditos de Tavily. Se eliminaron las secciones separadas **Tu lista de compra** y **Búsqueda manual de apoyo**.
 6. Añade lo que necesitas con el icono de carrito de una fila o **Añadir todos al carrito**. Puedes continuar con otras recetas: las aportaciones compatibles se suman. Abre **Mi carrito** para seleccionar cadenas, buscar dónde comprar todo junto y distribuirlo por negocio. Volver a añadir la misma fila actualiza su copia sin duplicarla. Consulta [Mi carrito](mi-carrito.md), [compra por tienda](compras-por-tienda.md) y [activación del buscador](comercios.md).
 
-No hace falta dar de alta pepino, yogur o eneldo en `catalog.json`. Los términos generados siguen pendientes de revisión. No se declara seguridad para alergias a partir del nombre o del resultado del modelo.
+La búsqueda web y Ollama permiten consultar ingredientes como pepino, yogur o eneldo. Revisa los términos generados y sus referencias en el editor. No se declara seguridad para alergias a partir del nombre o del resultado del modelo.
 
 ## Extracción y cantidades
 
