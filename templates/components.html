@@ -1,6 +1,6 @@
 {% macro photo_credit(photo) %}
 <p class="muted text-xs">
-  Imagen de referencia · <a href="{{ photo.source }}">{{ photo.author or 'Wikimedia Commons' }}</a> ·
+  {{ _("Imagen de referencia ·") }} <a href="{{ photo.source }}">{{ photo.author or 'Wikimedia Commons' }}</a> ·
   {% if photo.license_url %}<a href="{{ photo.license_url }}">{{ photo.license }}</a>{% else %}{{ photo.license }}{% endif %}
 </p>
 {% endmacro %}
@@ -11,7 +11,7 @@
   {% for id in ids %}
     {% set source = sources[id] %}
     <li><a class="text-link" href="{{ source.url }}">{{ source.label }}</a>
-      {% if source.revision_url %} · <a class="text-link" href="{{ source.revision_url }}">Revisión {{ source.revision }}</a>{% endif %}
+      {% if source.revision_url %} · <a class="text-link" href="{{ source.revision_url }}">{{ _("Revisión") }} {{ source.revision }}</a>{% endif %}
     </li>
   {% endfor %}
 </ul>
@@ -22,12 +22,12 @@
 {% if item.properties %}
   {% if disclosure %}
   <details class="find-disclosure">
-    <summary>Propiedades culinarias</summary>
-  {% else %}<p class="font-semibold">Propiedades culinarias</p>{% endif %}
+    <summary>{{ _("Propiedades culinarias") }}</summary>
+  {% else %}<p class="font-semibold">{{ _("Propiedades culinarias") }}</p>{% endif %}
     <dl class="space-y-2 pt-2 text-sm">
       {% for name, property in item.properties.items() %}
         <div>
-          <dt class="font-semibold">{{ property_labels[name] }}</dt>
+          <dt class="font-semibold">{{ _(property_labels[name]) }}</dt>
           <dd>{{ property.value }}
             {% for id in property.sources %}
               · <a class="text-link" href="{{ sources[id].url }}">{{ sources[id].label }}</a>
@@ -42,10 +42,10 @@
 
 {% macro substitution_gap(context, gap, sources) %}
   <div class="notice ingredient-summary space-y-2 wrap-anywhere">
-    <p class="text-sm font-semibold">Sin sustituto registrado · {{ context }}</p>
+    <p class="text-sm font-semibold">{{ _("Sin sustituto registrado ·") }} {{ _(context) }}</p>
     <p>{{ gap.reason }}</p>
     <details class="find-disclosure">
-      <summary>Fuentes</summary>
+      <summary>{{ _("Fuentes") }}</summary>
       {{ source_list(gap.sources, sources) }}
     </details>
   </div>
@@ -57,7 +57,7 @@
 </div>
 {% endmacro %}
 
-{% macro compact_search_form(query='', label='Busca un ingrediente o receta', placeholder='Ingrediente o receta') %}
+{% macro compact_search_form(query='', label=_('Busca un ingrediente o receta'), placeholder=_('Ingrediente o receta')) %}
 <form action="{{ url_for('find') }}" method="get" role="search" class="flex items-stretch gap-2">
   <label class="sr-only" for="site-search">{{ label }}</label>
   <div class="find-search-field flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-brand">
@@ -67,21 +67,21 @@
     <input id="site-search" class="min-w-0 flex-1 bg-transparent py-3 text-ink placeholder:text-muted focus-visible:outline-none"
            type="search" name="q" value="{{ query }}" maxlength="160" required placeholder="{{ placeholder }}">
   </div>
-  <button class="button rounded-xl" type="submit">Buscar</button>
+  <button class="button rounded-xl" type="submit">{{ _("Buscar") }}</button>
 </form>
 {% endmacro %}
 
 {% macro search_form() %}
 <form action="{{ url_for('find') }}" method="get" role="search">
   <div class="flex items-center gap-2 rounded-full bg-paper p-1.5 pl-4 text-ink focus-within:ring-2 focus-within:ring-white focus-within:ring-offset-2 focus-within:ring-offset-brand-dark">
-    <label class="sr-only" for="site-search">Busca un ingrediente o receta</label>
+    <label class="sr-only" for="site-search">{{ _("Busca un ingrediente o receta") }}</label>
     <svg aria-hidden="true" class="pointer-events-none size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
       <circle cx="10.5" cy="10.5" r="6.5"/>
       <path d="m16 16 4 4"/>
     </svg>
-    <input id="site-search" type="search" name="q" maxlength="160" required placeholder="Ingrediente o receta"
+    <input id="site-search" type="search" name="q" maxlength="160" required placeholder="{{ _("Ingrediente o receta") }}"
            class="min-w-0 flex-1 bg-transparent py-2 placeholder:text-ink/70 focus:outline-none">
-    <button type="submit" aria-label="Buscar" class="flex h-11 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-white hover:bg-brand-dark focus-visible:-outline-offset-4">
+    <button type="submit" aria-label="{{ _("Buscar") }}" class="flex h-11 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-white hover:bg-brand-dark focus-visible:-outline-offset-4">
       <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 12h15m-6-6 6 6-6 6"/>
       </svg>
@@ -98,7 +98,7 @@
   ('Chile poblano', 'Chile poblano', 'M17 7c3 0 4 3 2 6-3 5-9 7-16 7 4-2 6-4 8-8 2-4 3-5 6-5Zm0 0c0-2 1-3 3-4'),
   ('Masa harina', 'Masa harina', 'M9 13c-1-3 1-7 5-10 2-1 4 1 3 3-1 4-3 7-6 9m-6 5c0-5 2-8 5-9 0 3-1 6-5 9Zm0 0c6 0 10-3 11-7-4 0-8 3-11 7Zm7-12 3 2m-1-5 3 2'),
 ] %}
-<ul aria-label="Búsquedas de ejemplo" class="flex flex-wrap gap-2">
+<ul aria-label="{{ _("Búsquedas de ejemplo") }}" class="flex flex-wrap gap-2">
   {% for label, query, icon in quick_searches %}
     <li>
       <a href="{{ url_for('find', q=query) }}" class="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/30 px-3 py-2 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/40">
@@ -118,25 +118,25 @@
   <header class="ingredient-heading">
     {% if photo %}<img class="ingredient-photo" src="{{ photo.thumbnail }}" alt="{{ item.name_es }}">{% endif %}
     <div class="min-w-0">
-      <p class="text-sm text-muted">Ingrediente · {{ item.category }}</p>
+      <p class="text-sm text-muted">{{ _("Ingrediente ·") }} {{ _(item.category) }}</p>
       <{{ heading }} class="font-display text-2xl font-semibold">{{ item.name_es }}</{{ heading }}>
     </div>
   </header>
   <div class="find-translation">
     {% if item.name_it or item.reference_it %}
-      <p class="text-sm font-semibold">{{ 'Mismo ingrediente · En italiano' if item.name_it else reference_labels[item.reference_kind] }}</p>
+      <p class="text-sm font-semibold">{{ _('Mismo ingrediente · En italiano') if item.name_it else _(reference_labels[item.reference_kind]) }}</p>
       <p class="mt-1 font-display text-xl font-semibold">{{ item.name_it or item.reference_it }}</p>
-    {% else %}<p>Sin nombre italiano común confirmado.</p>{% endif %}
+    {% else %}<p>{{ _("Sin nombre italiano común confirmado.") }}</p>{% endif %}
   </div>
-  {% if item.note %}<p class="essential-note"><strong>Al comprar:</strong> {{ item.note }}</p>{% endif %}
+  {% if item.note %}<p class="essential-note"><strong>{{ _("Al comprar:") }}</strong> {{ item.note }}</p>{% endif %}
   <details class="find-disclosure details-divider">
-    <summary>Detalles y fuentes</summary>
+    <summary>{{ _("Detalles y fuentes") }}</summary>
     <div class="space-y-3 pt-2 text-sm">
       {% if item.note_it %}<p>{{ item.note_it }}</p>{% endif %}
       {{ ingredient_properties(item, sources, disclosure=false) }}
-      <p class="text-muted">{{ verification_labels[item.verification] }}</p>
-      {% if item.aliases_es %}<p><strong>Otros nombres en español</strong> · {{ item.aliases_es|join(', ') }}</p>{% endif %}
-      {% if item.aliases_it %}<p><strong>{{ 'Italiano' if item.name_it else 'Términos de búsqueda' }}</strong> · {{ item.aliases_it|join(', ') }}</p>{% endif %}
+      <p class="text-muted">{{ _(verification_labels[item.verification]) }}</p>
+      {% if item.aliases_es %}<p><strong>{{ _("Otros nombres en español") }}</strong> · {{ item.aliases_es|join(', ') }}</p>{% endif %}
+      {% if item.aliases_it %}<p><strong>{{ _('Italiano') if item.name_it else _('Términos de búsqueda') }}</strong> · {{ item.aliases_it|join(', ') }}</p>{% endif %}
       {{ source_list(item.sources, sources) }}
       {% if photo %}{{ photo_credit(photo) }}{% endif %}
     </div>
@@ -146,21 +146,21 @@
 
 {% macro relation_essentials(relation, show_context=true) %}
 <div class="relation-essentials space-y-2">
-  {% if show_context %}<p class="text-sm font-semibold">{{ relation.context }}</p>{% endif %}
-  {% if relation.adaptation %}<p class="essential-note essential-note--adjustment"><strong>Ajuste:</strong> {{ relation.adaptation }}</p>{% endif %}
-  {% if relation.limitations %}<p class="essential-note {{ 'essential-note--warning' if relation.type == 'not_equivalent' else '' }}"><strong>{{ 'Evita confundirlo:' if relation.type == 'not_equivalent' else 'Ten en cuenta:' }}</strong> {{ relation.limitations }}</p>{% endif %}
+  {% if show_context %}<p class="text-sm font-semibold">{{ _(relation.context) }}</p>{% endif %}
+  {% if relation.adaptation %}<p class="essential-note essential-note--adjustment"><strong>{{ _("Ajuste:") }}</strong> {{ relation.adaptation }}</p>{% endif %}
+  {% if relation.limitations %}<p class="essential-note {{ 'essential-note--warning' if relation.type == 'not_equivalent' else '' }}"><strong>{{ _('Evita confundirlo:') if relation.type == 'not_equivalent' else _('Ten en cuenta:') }}</strong> {{ relation.limitations }}</p>{% endif %}
 </div>
 {% endmacro %}
 
 {% macro relation_details(relation, sources, essentials=true, show_context=true) %}
 <div class="space-y-2">
-  {% if show_context %}<p class="font-semibold">{{ relation.context }}</p>{% endif %}
+  {% if show_context %}<p class="font-semibold">{{ _(relation.context) }}</p>{% endif %}
   <p>{{ relation.reason }}</p>
   {% if essentials %}{{ relation_essentials(relation, show_context=false) }}{% endif %}
   <p class="muted">
-    {{ evidence_labels.get(relation.evidence, verification_labels[relation.verification]) }}
+    {{ _(evidence_labels.get(relation.evidence, verification_labels[relation.verification])) }}
     {% if relation.type != 'not_equivalent' %}
-      · {{ 'Revisión culinaria aceptada' if relation.human_review == 'accepted' else 'Pendiente de revisión culinaria' }}
+      · {{ _('Revisión culinaria aceptada') if relation.human_review == 'accepted' else _('Pendiente de revisión culinaria') }}
     {% endif %}
   </p>
   {{ source_list(relation.sources, sources) }}
@@ -177,7 +177,7 @@
   <header class="ingredient-heading">
     {% if photo %}<img class="ingredient-photo" loading="lazy" src="{{ photo.thumbnail }}" alt="{{ first.target_name_es }}">{% endif %}
     <div class="min-w-0 space-y-1">
-      <span class="badge text-sm {{ 'badge-red' if warning else 'badge-orange' }}">{{ 'No equivalente' if warning else 'Sustituto con ajustes' if adjusted else 'Sustituto culinario' }}</span>
+      <span class="badge text-sm {{ 'badge-red' if warning else 'badge-orange' }}">{{ _('No equivalente') if warning else _('Sustituto con ajustes') if adjusted else _('Sustituto culinario') }}</span>
       <{{ heading }} class="font-display text-xl font-semibold">{{ first.target_name_it }}</{{ heading }}>
       {% if first.target_name_es != first.target_name_it %}<p class="text-sm text-muted">{{ first.target_name_es }}</p>{% endif %}
     </div>
@@ -186,7 +186,7 @@
     {{ relation_essentials(relation, show_context=show_context or relations|length > 1) }}
   {% endfor %}
   <details class="find-disclosure details-divider">
-    <summary><span>Ver detalles</span>{% if not warning %}<span class="review-status {{ 'find-olive-text' if accepted|length == relations|length else '' }}">{{ 'Revisión aceptada' if accepted|length == relations|length else 'Revisión pendiente' }}</span>{% endif %}</summary>
+    <summary><span>{{ _("Ver detalles") }}</span>{% if not warning %}<span class="review-status {{ 'find-olive-text' if accepted|length == relations|length else '' }}">{{ _('Revisión aceptada') if accepted|length == relations|length else _('Revisión pendiente') }}</span>{% endif %}</summary>
     <div class="space-y-4 pt-2 text-sm">
       {% for relation in relations %}{{ relation_details(relation, sources, essentials=false, show_context=relations|length > 1) }}{% endfor %}
       {% if photo %}{{ photo_credit(photo) }}{% endif %}
@@ -199,7 +199,7 @@
   {% for group in groups[:2] %}{{ relation_card(group, sources, photos, heading, show_context) }}{% endfor %}
   {% if groups|length > 2 %}
     <details class="find-disclosure more-options">
-      <summary>Ver {{ groups|length - 2 }} {{ 'alternativa más' if groups|length == 3 else 'alternativas más' }}</summary>
+      <summary>{{ _("Ver") }} {{ groups|length - 2 }} {{ _('alternativa más') if groups|length == 3 else _('alternativas más') }}</summary>
       <div class="space-y-3 pb-3 pt-2">
         {% for group in groups[2:] %}{{ relation_card(group, sources, photos, heading, show_context) }}{% endfor %}
       </div>

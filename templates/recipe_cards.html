@@ -1,5 +1,5 @@
 {% macro bookmark_button(recipe, saved) %}
-{% set action_label = 'Quitar de guardadas' if saved else 'Guardar y adaptar' %}
+{% set action_label = _('Quitar de guardadas') if saved else _('Guardar y adaptar') %}
 <form action="{{ url_for('update_recipe_bookmark') }}" method="post">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <input type="hidden" name="key" value="{{ recipe.key }}">

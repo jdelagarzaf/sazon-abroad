@@ -4,7 +4,10 @@ from html.parser import HTMLParser
 import unittest
 from unittest.mock import Mock, patch
 
+from flask import session
+
 from app import app
+from tests.site_client import spanish_client
 from ingredient_views import get_catalog, group_relation_cards
 
 
@@ -43,7 +46,7 @@ class CompactViewTests(unittest.TestCase):
         cls.mozzarella = next(row for row in cls.index.relations_for("queso_oaxaca", "quesadillas") if row["to"] == "mozzarella")
 
     def setUp(self):
-        self.client = app.test_client()
+        self.client = spanish_client()
         self.enterContext(patch("app.search_web_recipes", return_value=[]))
 
     def test_search_keeps_full_adjustments_visible_and_reason_collapsed(self):
@@ -74,6 +77,7 @@ class CompactViewTests(unittest.TestCase):
         third = next(row for row in self.index.relations_for("queso_cotija", "decorar") if row["to"] == "pecorino_romano")
         groups = [self.index.relations_for("chile_poblano", "rajas"), [self.mozzarella], [third]]
         with app.test_request_context():
+            session["preferences"] = {"language": "es"}
             html = str(app.jinja_env.get_template("components.html").module.relation_list(groups, self.catalog["sources"], {}))
         text = DisclosureText(html)
         for group in groups[:2]:

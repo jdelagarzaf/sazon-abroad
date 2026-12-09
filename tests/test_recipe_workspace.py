@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from app import app
+from tests.site_client import spanish_client
 from adaptation import AdaptationService
 from local_model import ModelError, ModelSettings
 from recipe_workspace import DraftStore, extract_recipe, quantity, shopping_list, propose_draft
@@ -70,7 +71,7 @@ class RecipeRouteTests(unittest.TestCase):
                           SEARCH_DB=str(Path(self.temp.name) / "search.sqlite"))
         self.previous_service = app.extensions["adaptation_service"]
         app.extensions["adaptation_service"] = AdaptationService()
-        self.client = app.test_client()
+        self.client = spanish_client()
         self.client.get("/mi-receta/nueva")
         with self.client.session_transaction() as session:
             self.csrf, self.owner = session["recipe_csrf"], session.get("recipe_owner")
@@ -337,14 +338,15 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(current["rows"], draft["rows"])
         self.assertIn("Modelo no disponible", current["error"])
 
-    def test_settings_and_steps_are_saved_independently(self):
+    def test_recipe_settings_and_steps_are_saved_independently(self):
         draft = self.create()
         draft["rows"][0]["local_name"] = "cavolo rapa"
         draft = DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
-        self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "settings", "title": "Mi sopa", "city": "Roma"})
+        self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "settings", "title": "Mi sopa"})
         draft = self.get()
         self.assertEqual(draft["rows"][0]["local_name"], "cavolo rapa")
-        self.assertEqual(draft["context"]["city"], "Roma")
+        self.assertEqual(draft["title"], "Mi sopa")
+        self.assertEqual(draft["context"]["city"], "Milano")
         self.client.post(self.url, data={"csrf": self.csrf, "revision": draft["revision"], "action": "steps", "steps": "Corta.\nCuece."})
         self.assertEqual(self.get()["steps"], ["Corta.", "Cuece."])
 

@@ -8,11 +8,12 @@ import json
 
 from dotenv import load_dotenv
 
-from flask import Flask, Response, abort, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from adaptation import AdaptationRequest, AdaptationService
 from local_model import ModelError, ModelSettings, OllamaClient
+from localization import translate
 
 from evaluation import DEVELOPMENT_PATH, FINAL_PATH, GROUPS, SNAPSHOT_PATH, evaluate, evaluate_final, load_cases
 from ingredient_views import (
@@ -21,7 +22,9 @@ from ingredient_views import (
 )
 from recipe_discovery import saved_recipe_matches, search_web_recipes
 from search import METHODS, normalize
-from recipe_routes import bookmark_store, check_csrf, csrf_token, import_web_bookmark, owner, session_key, workspace
+from recipe_routes import bookmark_store, cart_store, check_csrf, csrf_token, import_web_bookmark, owner, session_key, workspace
+from site_preferences import (COUNTRY_SUGGESTIONS, INGREDIENT_LANGUAGES, SITE_LANGUAGES, has_shopping_preferences,
+                              interface_language, preferences, read_preferences, recipe_context)
 from store_search import StoreSearchError, public_url
 from web_recipe import source_recipe_image
 
@@ -39,6 +42,8 @@ app.jinja_env.globals.update(
     evidence_labels=EVIDENCE_LABELS,
     property_labels=PROPERTY_LABELS,
     csrf_token=csrf_token,
+    _=translate,
+    interface_language=interface_language,
 )
 
 METRICS = {
@@ -108,6 +113,31 @@ def home():
     return render_template("home.html", recipes=list(recipe_bookmarks().values()))
 
 
+@app.route("/settings", methods=["GET", "POST"])
+def settings():
+    values, error = preferences(), None
+    identity = session.get("recipe_owner")
+    if not has_shopping_preferences() and identity and (cart := cart_store().current(identity, create=False)):
+        context = cart["context"]
+        values.update({key: context[key] for key in ("origin_country", "destination_country", "city")})
+        inferred = recipe_context(values)
+        for key in ("source_language", "target_language"):
+            if context[key] in INGREDIENT_LANGUAGES and context[key] != inferred[key]:
+                values[key] = context[key]
+    if request.method == "POST":
+        check_csrf()
+        try:
+            session["preferences"] = read_preferences(request.form)
+            session.permanent = True
+            flash("Configuración guardada.", "success")
+            return redirect(url_for("settings"), code=303)
+        except ValueError as exc:
+            error = str(exc)
+            values = {key: request.form.get(key, value) for key, value in values.items()}
+    return render_template("settings.html", values=values, error=error, languages=SITE_LANGUAGES,
+                           ingredient_languages=INGREDIENT_LANGUAGES, countries=COUNTRY_SUGGESTIONS), 400 if error else 200
+
+
 @app.get("/busqueda")
 def find():
     query = request.args.get("q", "")[:160].strip()
@@ -118,9 +148,11 @@ def find():
     web_requested = not saved_recipes or request.args.get("web") == "1"
     web_recipes, web_error, google_url = [], None, None
     if web_requested:
-        google_url = "https://www.google.com/search?" + urlencode({"q": f"{query} receta"})
+        language = interface_language()
+        recipe_word = {"en": "recipe", "es": "receta", "it": "ricetta"}[language]
+        google_url = "https://www.google.com/search?" + urlencode({"q": f"{query} {recipe_word}"})
         try:
-            results = search_web_recipes(query, app.config.get("SEARCH_DB"))
+            results = search_web_recipes(query, app.config.get("SEARCH_DB"), language=language)
             signer = web_recipe_signature()
             matched = {card["key"] for card in saved_recipes}
             for card in results:
@@ -213,10 +245,10 @@ def catalog_page():
 
 @app.route("/adaptar", methods=["GET", "POST"])
 def adapt_ingredient():
-    values = {**AdaptationRequest(query=request.args.get("q", "")[:500]).__dict__}
+    values = {**AdaptationRequest(query=request.args.get("q", "")[:500], **recipe_context()).__dict__}
     response, error, error_code, status = None, None, None, 200
     if request.method == "POST":
-        values.update({key: request.form.get(key, default) for key, default in values.items()})
+        values.update({key: request.form.get(key, values[key]) for key in ("query", "culinary_use", "preparation", "restrictions")})
         try:
             context = AdaptationRequest.from_mapping(values)
             catalog, index = get_catalog()
@@ -313,3 +345,12 @@ def local_evaluation_page():
 @app.errorhandler(500)
 def server_error(error):
     return render_template("error.html"), 500
+
+
+@app.errorhandler(400)
+@app.errorhandler(404)
+@app.errorhandler(409)
+def request_error(error):
+    heading = "No se encontró la página" if error.code == 404 else "No se pudo completar la solicitud"
+    description = error.description if error.code != 404 and error.description != type(error).description else ""
+    return render_template("error.html", heading=heading, description=description), error.code

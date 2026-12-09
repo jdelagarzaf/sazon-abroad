@@ -253,7 +253,8 @@
   @media (min-width: 64rem) {
     .site-layout { display: flex; }
     .desktop-sidebar {
-      display: block;
+      display: flex;
+      flex-direction: column;
       position: sticky;
       top: 0;
       align-self: flex-start;
@@ -263,6 +264,12 @@
       height: 100dvh;
       overflow-y: auto;
     }
+    .desktop-nav-area, .desktop-nav-area nav, .desktop-nav-area ul {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    .desktop-nav-area .nav-settings { margin-top: auto; }
     .mobile-navigation { display: none; }
     .site-content { flex: 1 1 0%; }
   }

@@ -185,8 +185,9 @@ class StoreSearchService(WebSearchCache):
         return {**data, "product": product}
 
 
-def manual_search(product, city, country):
-    return "https://www.google.com/search?" + urlencode({"q": f"{product} comprare {city} {country}"})
+def manual_search(product, city, country, language="it"):
+    verb = {"it": "comprare", "es": "comprar", "de": "kaufen", "fr": "acheter", "pt": "comprar"}.get(language, "buy")
+    return "https://www.google.com/search?" + urlencode({"q": f"{product} {verb} {city} {country}"})
 
 
 def group_stores(searches, total):

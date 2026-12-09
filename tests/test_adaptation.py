@@ -13,7 +13,7 @@ from adaptation import (
     AdaptationRequest, AdaptationService, RESPONSE_SCHEMA, generation_schema, local_evidence, name_only, normalize_result, validate_result,
 )
 from jsonschema import Draft202012Validator
-from app import app
+from tests.site_client import spanish_client
 from ingredient_views import get_catalog
 from local_model import ModelError, ModelSettings, OllamaClient
 from search import IngredientSearch
@@ -331,7 +331,7 @@ class TransportTests(unittest.TestCase):
 
 class AdaptationRouteTests(unittest.TestCase):
     def setUp(self):
-        self.browser = app.test_client()
+        self.browser = spanish_client()
 
     def test_get_does_not_generate_and_existing_pages_work(self):
         with patch("app.OllamaClient") as client:

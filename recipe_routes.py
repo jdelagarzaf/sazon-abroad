@@ -12,6 +12,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 
 from adaptation import AdaptationRequest
 from ingredient_views import get_catalog
+from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH, apply_catalog_option, catalog_recommendations,
@@ -21,6 +22,7 @@ from store_prices import estimates, format_euros, price_sources, price_target, r
 from retailers import (DEFAULT_PREFERENCES, SPECIALTY_PRODUCTS, commercial_result, known_product_links, retailer_options,
                        resolve_retailers, shopping_product, specialty_retailers)
 from search import normalize
+from site_preferences import has_shopping_preferences, interface_language, recipe_context
 from shopping_plan import product_key, purchase_plan
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
 from web_recipe import MAX_WEB_ROWS, WebRecipeError, dish_title, fetch_web_recipe
@@ -76,15 +78,49 @@ def bookmark_store():
     return RecipeBookmarks(current_app.config.get("RECIPE_DB"))
 
 
+def apply_site_context(draft, database, identity):
+    if draft["status"] == "working":
+        return draft
+    before = draft["context"]
+    changes = recipe_context() if has_shopping_preferences() else {"ui_language": interface_language()}
+    if source := draft.get("source_web"):
+        changes["source_language"] = source.get("language") or before["source_language"]
+    context = {**before, **changes}
+    if context == before:
+        return draft
+    location_changed = any(normalize(before[key]) != normalize(context[key])
+                           for key in ("city", "destination_country", "target_language"))
+    updated = {**draft, "context": context}
+    if location_changed:
+        updated.update(stores=None, store_assignments={})
+        updated.pop("price_quotes", None)
+        if normalize(before["destination_country"]) != normalize(context["destination_country"]):
+            updated.pop("store_preferences", None)
+    if not draft.get("is_cart") and before["target_language"] != context["target_language"]:
+        updated["rows"] = deepcopy(draft["rows"])
+        for row in updated["rows"]:
+            if not (row.get("manual") or row.get("selected_name")):
+                row.pop("translation", None)
+                row.pop("adaptation", None)
+                row["local_name"] = ""
+                if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
+                    row["local_name"] = row["name"]
+    try:
+        return database.save(identity, updated, draft["revision"])
+    except ValueError:
+        return database.get(identity, draft["id"]) or draft
+
+
 def get_draft(draft_id):
-    draft = store().get(owner(), draft_id)
+    database, identity = store(), owner()
+    draft = database.get(identity, draft_id)
     if not draft:
         abort(404)
     if draft["status"] == "working" and draft.get("job_instance") != jobs.instance:
         revision = draft["revision"]
         draft.update(status="editable", error="La tarea se interrumpió al reiniciar. Puedes reintentar; se conserva la receta.")
-        draft = store().save(owner(), draft, revision)
-    return draft
+        draft = database.save(identity, draft, revision)
+    return apply_site_context(draft, database, identity)
 
 
 def start_job(draft, function, kind="model", database=None):
@@ -119,7 +155,9 @@ def start_job(draft, function, kind="model", database=None):
 def bounded(value, limit, label, required=False):
     value = value.strip()
     if len(value) > limit or (required and not value):
-        raise ValueError(f"Revisa {label}: {'obligatorio, ' if required else ''}máximo {limit} caracteres.")
+        message = ("Revisa {label}: obligatorio, máximo {limit} caracteres." if required
+                   else "Revisa {label}: máximo {limit} caracteres.")
+        raise ValueError(translate(message, label=translate(label), limit=limit))
     return value
 
 
@@ -171,6 +209,7 @@ def new():
         raw = request.form.get("raw", "")
         try:
             draft = extract_recipe(raw)
+            draft["context"].update(recipe_context())
             draft["title"] = bounded(request.form.get("title", "") or draft["title"], 120, "título", True)
             if draft["title"] != "Mi receta":
                 for row in draft["rows"]:
@@ -207,6 +246,7 @@ def recipe_use(title, cuisine):
 
 def save_web_draft(database, identity, recipe, raw, title, *, source=None):
     draft = extract_recipe(raw, max_rows=MAX_WEB_ROWS)
+    draft["context"].update(recipe_context())
     draft["title"] = bounded(title or draft["title"], 120, "título", True)
     source = source or {}
     draft["source_web"] = {"url": recipe["url"], "domain": recipe["domain"], "details_checked": True}
@@ -217,15 +257,16 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
         add_source_steps(draft, source.get("steps", []))
     if language:
         draft["context"]["source_language"] = language
+        draft["source_web"]["language"] = language
     context = draft["context"]
-    if cuisine and not normalize(cuisine).startswith("mexican"):
+    if cuisine and not has_shopping_preferences() and not normalize(cuisine).startswith("mexican"):
         context["origin_country"] = "Sin especificar"
     catalog, index = get_catalog()
     for row in draft["rows"]:
         row["use"] = recipe_use(draft["title"], cuisine)
         if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
             row["local_name"] = row["name"]
-        elif context["source_language"] == "es":
+        elif context["source_language"] == "es" and context["target_language"] == "it":
             lookup = index.lookup(row["name"], limit=2, method="exact")
             if len(lookup.hits) == 1:
                 row["local_name"] = lookup.hits[0].ingredient.get("name_it") or ""
@@ -351,7 +392,7 @@ def edit(draft_id):
                 if action == "settings":
                     updated["title"] = bounded(request.form.get("title", ""), 120, "título", True)
                     new_context = asdict(AdaptationRequest.from_mapping({**draft["context"],
-                        **{key: request.form.get(key, value) for key, value in draft["context"].items()}, "query": "receta"}))
+                        "restrictions": request.form.get("restrictions", draft["context"]["restrictions"]), "query": "receta"}))
                     new_context["query"] = ""
                     if any(value != draft["context"].get(key) for key, value in new_context.items() if key != "city"):
                         for row in updated["rows"]:
@@ -390,7 +431,9 @@ def edit(draft_id):
             elif action in {"save", "translate", "add", "remove"}:
                 updated = deepcopy(draft)
                 updated["title"] = bounded(request.form.get("title", draft["title"]), 120, "título", True)
-                context = AdaptationRequest.from_mapping({**draft["context"], **{key: request.form.get(key, value) for key, value in draft["context"].items()}, "query": "receta"})
+                editable = ("restrictions",) if has_shopping_preferences() else draft["context"].keys()
+                context = AdaptationRequest.from_mapping({**draft["context"],
+                    **{key: request.form.get(key, draft["context"][key]) for key in editable}, "query": "receta"})
                 new_context = asdict(context)
                 new_context["query"] = ""
                 context_changed = any(value != draft["context"].get(key) for key, value in new_context.items() if key != "city")
@@ -584,7 +627,7 @@ def configured_retailers(draft):
 @workspace.get("/mi-receta/<draft_id>/estado")
 def status(draft_id):
     draft = get_draft(draft_id)
-    return {"status": draft["status"], "progress": draft["progress"], "revision": draft["revision"]}, {"Cache-Control": "no-store"}
+    return {"status": draft["status"], "progress": translate(draft["progress"]), "revision": draft["revision"]}, {"Cache-Control": "no-store"}
 
 
 def cart_store():
@@ -592,13 +635,13 @@ def cart_store():
 
 
 def get_cart():
-    database = cart_store()
-    data = database.current(owner())
+    database, identity = cart_store(), owner()
+    data = database.current(identity)
     if data["status"] == "working" and data.get("job_instance") != jobs.instance:
         revision = data["revision"]
         data.update(status="editable", error="La búsqueda se interrumpió al reiniciar. Se conserva tu carrito; puedes reintentar.")
-        data = database.save(owner(), data, revision)
-    return data
+        data = database.save(identity, data, revision)
+    return apply_site_context(data, database, identity)
 
 
 @workspace.post("/mi-receta/<draft_id>/carrito")
@@ -613,9 +656,9 @@ def cart_add(draft_id):
         cart = get_cart()
         updated, added, pending = add_recipe(cart, recipe, request.form.get("row") or None)
         cart_store().save(owner(), updated, cart["revision"])
-        message = f"Carrito actualizado: {added} ingrediente(s) de esta receta. Los que ya estaban se actualizaron sin duplicarse."
+        message = translate("Carrito actualizado: {added} ingrediente(s) de esta receta. Los que ya estaban se actualizaron sin duplicarse.", added=added)
         if pending:
-            message += f" {pending} pendiente(s) de propuesta no se añadieron."
+            message += " " + translate("{pending} pendiente(s) de propuesta no se añadieron.", pending=pending)
         flash(message, "success")
     except ValueError as exc:
         flash(str(exc), "error")
@@ -691,6 +734,8 @@ def cart():
                     draft["checklist_id"] = uuid4().hex
                     draft.pop("price_quotes", None)
                 else:
+                    if has_shopping_preferences():
+                        return redirect(url_for("settings"), code=303)
                     draft["context"]["city"] = bounded(request.form.get("city", ""), 160, "ciudad", True)
                     draft.pop("price_quotes", None)
                 draft.update(stores=None, store_assignments={}, error=None)
@@ -730,7 +775,7 @@ def cart():
 @workspace.get("/mi-carrito/estado")
 def cart_status():
     data = get_cart()
-    return {"status": data["status"], "progress": data["progress"], "revision": data["revision"]}, {"Cache-Control": "no-store"}
+    return {"status": data["status"], "progress": translate(data["progress"]), "revision": data["revision"]}, {"Cache-Control": "no-store"}
 
 
 @workspace.post("/mi-receta/<draft_id>/borrar")

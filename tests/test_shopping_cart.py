@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from app import app
+from tests.site_client import spanish_client
 from recipe_workspace import DraftStore, extract_recipe
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key
 from shopping_plan import product_key
@@ -16,7 +17,7 @@ class CartTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = str(Path(self.temp.name) / "recipes.sqlite")
         app.config.update(TESTING=True, RECIPE_DB=self.path, SEARCH_DB=str(Path(self.temp.name) / "stores.sqlite"))
-        self.client = app.test_client()
+        self.client = spanish_client()
         self.client.get('/mi-carrito')
         with self.client.session_transaction() as session:
             self.owner, self.csrf = session['recipe_owner'], session['recipe_csrf']
@@ -331,7 +332,7 @@ class CartTests(unittest.TestCase):
         self.assertEqual(self.client.post('/mi-carrito', data={'action': 'clear'}).status_code, 400)
         self.assertEqual(self.client.post(f"/mi-receta/{recipe['id']}/carrito", data={}).status_code, 400)
         stranger = app.test_client()
-        self.assertIn('Tu carrito está vacío', stranger.get('/mi-carrito').get_data(as_text=True))
+        self.assertIn('Your cart is empty', stranger.get('/mi-carrito').get_data(as_text=True))
         with stranger.session_transaction() as session:
             token = session['recipe_csrf']
         self.assertEqual(stranger.post(f"/mi-receta/{recipe['id']}/carrito", data={'csrf': token, 'revision': recipe['revision']}).status_code, 404)

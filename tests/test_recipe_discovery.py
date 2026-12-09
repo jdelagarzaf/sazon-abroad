@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from app import app, recipe_image_signature, web_recipe_signature
+from tests.site_client import spanish_client
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_routes import web_draft_id
 from recipe_workspace import DraftStore, extract_recipe
@@ -20,7 +21,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
         self.enterContext(patch.dict(app.config, {
             "TESTING": True, "RECIPE_DB": Path(directory) / "recipes.sqlite", "SEARCH_DB": self.search_db,
         }))
-        self.client = app.test_client()
+        self.client = spanish_client()
 
     def csrf(self):
         with self.client.session_transaction() as session:

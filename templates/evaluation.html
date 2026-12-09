@@ -1,144 +1,144 @@
 {% extends 'base.html' %}
 {% from 'components.html' import source_list %}
-{% block title %}Evaluación · Sazón Abroad{% endblock %}
+{% block title %}{{ _("Evaluación · Sazón Abroad") }}{% endblock %}
 {% macro display(ids, names) -%}
   {% for id in ids %}{{ names.get(id, id) }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}
 {%- endmacro %}
 {% macro expected_and_shown(expected, shown, names) -%}
-  <span class="muted">Esperado</span> {{ display(expected, names) }}<br>
-  <span class="muted">Mostrado</span> {{ display(shown, names) }}
+  <span class="muted">{{ _("Esperado") }}</span> {{ display(expected, names) }}<br>
+  <span class="muted">{{ _("Mostrado") }}</span> {{ display(shown, names) }}
 {%- endmacro %}
 {% block content %}
-<h1>Evaluación de búsqueda</h1>
-<p class="mt-3"><a href="{{ url_for('local_evaluation_page') }}">Ver evaluación separada de IA local →</a></p>
+<h1>{{ _("Evaluación de búsqueda") }}</h1>
+<p class="mt-3"><a href="{{ url_for('local_evaluation_page') }}">{{ _("Ver evaluación separada de IA local →") }}</a></p>
 {% if final %}
-  <p class="muted mt-2">Comparación sobre consultas nuevas, con las dos versiones del catálogo guardadas para reproducir el resultado.</p>
+  <p class="muted mt-2">{{ _("Comparación sobre consultas nuevas, con las dos versiones del catálogo guardadas para reproducir el resultado.") }}</p>
 {% endif %}
 <dl class="mt-5 grid gap-4 md:grid-cols-3">
   {% for label, value in [
-    ('Consultas etiquetadas', result.count),
-    ('Fichas con fuente', result.source_count ~ '/' ~ result.catalog_count),
-    ('Sustituciones revisadas por personas', result.human_reviewed ~ '/' ~ result.substitutions)
+    (_('Consultas etiquetadas'), result.count),
+    (_('Fichas con fuente'), result.source_count ~ '/' ~ result.catalog_count),
+    (_('Sustituciones revisadas por personas'), result.human_reviewed ~ '/' ~ result.substitutions)
   ] %}
-    <div class="card"><dt class="muted">{{ label }}</dt><dd class="font-display text-3xl">{{ value }}</dd></div>
+    <div class="card"><dt class="muted">{{ _(label) }}</dt><dd class="font-display text-3xl">{{ value }}</dd></div>
   {% endfor %}
 </dl>
 <p class="muted mt-3">
-  {% if result.accepted_share is not none %}Aceptación culinaria: {{ '%.0f'|format(result.accepted_share * 100) }}% de las sustituciones revisadas.
-  {% else %}Las sustituciones están pendientes de revisión culinaria humana.{% endif %}
+  {% if result.accepted_share is not none %}{{ _("Aceptación culinaria:") }} {{ '%.0f'|format(result.accepted_share * 100) }}{{ _("% de las sustituciones revisadas.") }}
+  {% else %}{{ _("Las sustituciones están pendientes de revisión culinaria humana.") }}{% endif %}
 </p>
 <section class="card mt-6 space-y-4">
   <form method="get" class="flex flex-wrap items-end gap-3">
     <input type="hidden" name="method" value="{{ method }}"><input type="hidden" name="kind" value="{{ kind }}">
     {% if errors %}<input type="hidden" name="errors" value="1">{% endif %}
-    <div><label for="dataset">Conjunto</label>
+    <div><label for="dataset">{{ _("Conjunto") }}</label>
       <select id="dataset" name="dataset">
-        <option value="final" {% if final %}selected{% endif %}>Evaluación final</option>
-        <option value="desarrollo" {% if not final %}selected{% endif %}>Desarrollo</option>
+        <option value="final" {% if final %}selected{% endif %}>{{ _("Evaluación final") }}</option>
+        <option value="desarrollo" {% if not final %}selected{% endif %}>{{ _("Desarrollo") }}</option>
       </select>
     </div>
     {% if final %}
-      <div><label for="group">Dificultad</label>
+      <div><label for="group">{{ _("Dificultad") }}</label>
         <select id="group" name="group">
-          <option value="">Todas</option>
-          {% for id, label in groups.items() %}<option value="{{ id }}" {% if id == group %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">{{ _("Todas") }}</option>
+          {% for id, label in groups.items() %}<option value="{{ id }}" {% if id == group %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
         </select>
       </div>
     {% endif %}
-    <div><label for="metric">Métrica</label>
-      <select id="metric" name="metric">{% for key, label in metrics.items() %}<option value="{{ key }}" {% if metric == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <div><label for="metric">{{ _("Métrica") }}</label>
+      <select id="metric" name="metric">{% for key, label in metrics.items() %}<option value="{{ key }}" {% if metric == key %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}</select>
     </div>
-    <button class="button button-secondary">Comparar</button>
+    <button class="button button-secondary">{{ _("Comparar") }}</button>
   </form>
   {% for row in result.summary if row[metric] is not none %}
     <div>
-      <label for="bar-{{ loop.index }}">{{ row.method }} · {{ '%.1f'|format(row[metric] * 100) }}%</label>
+      <label for="bar-{{ loop.index }}">{{ _(row.method) }} · {{ '%.1f'|format(row[metric] * 100) }}%</label>
       <meter id="bar-{{ loop.index }}" class="w-full max-w-xl" min="0" max="1" value="{{ row[metric] }}"></meter>
     </div>
   {% endfor %}
-  <p class="muted">{{ counts[metric] }} {{ 'ajustes requeridos' if metric == 'adjustment_coverage' else 'consultas' }} en esta métrica.</p>
+  <p class="muted">{{ counts[metric] }} {{ _('ajustes requeridos') if metric == 'adjustment_coverage' else _('consultas') }} {{ _("en esta métrica.") }}</p>
   <div class="table-wrap">
-    <table aria-label="Resultados de las métricas por método">
-      <thead><tr><th scope="col">Método</th>{% for label in metrics.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <table aria-label="{{ _("Resultados de las métricas por método") }}">
+      <thead><tr><th scope="col">{{ _("Método") }}</th>{% for label in metrics.values() %}<th scope="col">{{ _(label) }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for row in result.summary %}
-          <tr><td>{{ row.method }}</td>{% for key in metrics %}<td>{{ '%.1f'|format(row[key] * 100) ~ '%' if row[key] is not none else '—' }}</td>{% endfor %}</tr>
+          <tr><td>{{ _(row.method) }}</td>{% for key in metrics %}<td>{{ '%.1f'|format(row[key] * 100) ~ '%' if row[key] is not none else '—' }}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% if final %}
-    <p class="muted">La traducción literal busca pares de nombres en el catálogo base. Las otras dos variantes usan el mismo buscador para medir el efecto de ampliar el catálogo.</p>
+    <p class="muted">{{ _("La traducción literal busca pares de nombres en el catálogo base. Las otras dos variantes usan el mismo buscador para medir el efecto de ampliar el catálogo.") }}</p>
   {% endif %}
 </section>
 {% if final %}
   <section class="mt-8 space-y-3" aria-labelledby="evaluation-errors">
-    <h2 id="evaluation-errors">Errores de sustitución y advertencias</h2>
+    <h2 id="evaluation-errors">{{ _("Errores de sustitución y advertencias") }}</h2>
     <div class="table-wrap">
-      <table aria-label="Errores por método">
+      <table aria-label="{{ _("Errores por método") }}">
         <thead><tr>
-          <th scope="col">Método</th><th scope="col">Sustitutos incorrectos</th><th scope="col">Sustitutos omitidos</th>
-          <th scope="col">Advertencias omitidas</th><th scope="col">Ajustes omitidos en sustitutos mostrados</th>
+          <th scope="col">{{ _("Método") }}</th><th scope="col">{{ _("Sustitutos incorrectos") }}</th><th scope="col">{{ _("Sustitutos omitidos") }}</th>
+          <th scope="col">{{ _("Advertencias omitidas") }}</th><th scope="col">{{ _("Ajustes omitidos en sustitutos mostrados") }}</th>
         </tr></thead>
         <tbody>
           {% for row in result.summary %}
             <tr>
-              <td>{{ row.method }}</td>
+              <td>{{ _(row.method) }}</td>
               {% for key in ['wrong_substitutes', 'missed_substitutes', 'missed_warnings', 'missed_adjustments'] %}<td>{{ row[key] }}</td>{% endfor %}
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <p class="muted">La cobertura de ajustes también cuenta las alternativas requeridas que el buscador dejó de mostrar.</p>
+    <p class="muted">{{ _("La cobertura de ajustes también cuenta las alternativas requeridas que el buscador dejó de mostrar.") }}</p>
   </section>
 {% endif %}
 <section id="consultas" class="mt-8 space-y-4">
-  <h2>Revisar las consultas</h2>
+  <h2>{{ _("Revisar las consultas") }}</h2>
   <form method="get" action="{{ url_for('evaluation_page', _anchor='consultas') }}" class="card flex flex-wrap items-end gap-4">
     <input type="hidden" name="metric" value="{{ metric }}">
     <input type="hidden" name="dataset" value="{{ 'final' if final else 'desarrollo' }}">
     {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
-    <div><label for="method">Método de búsqueda</label>
-      <select id="method" name="method">{% for value in methods %}<option {% if value == method %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <div><label for="method">{{ _("Método de búsqueda") }}</label>
+      <select id="method" name="method">{% for value in methods %}<option value="{{ value }}" {% if value == method %}selected{% endif %}>{{ _(value) }}</option>{% endfor %}</select>
     </div>
-    <div><label for="kind">Tipo de consulta</label>
-      <select id="kind" name="kind"><option value="">Todos</option>
-        {% for value, label in kinds.items() %}<option value="{{ value }}" {% if value == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    <div><label for="kind">{{ _("Tipo de consulta") }}</label>
+      <select id="kind" name="kind"><option value="">{{ _("Todos") }}</option>
+        {% for value, label in kinds.items() %}<option value="{{ value }}" {% if value == kind %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
       </select>
     </div>
-    <label class="flex items-center gap-2 py-2"><input type="checkbox" name="errors" value="1" {% if errors %}checked{% endif %}> Solo errores</label>
-    <button class="button">Filtrar</button>
+    <label class="flex items-center gap-2 py-2"><input type="checkbox" name="errors" value="1" {% if errors %}checked{% endif %}> {{ _("Solo errores") }}</label>
+    <button class="button">{{ _("Filtrar") }}</button>
   </form>
   {% if rows %}
     <div class="table-wrap">
-      <table aria-label="Consultas esperadas y recuperadas">
+      <table aria-label="{{ _("Consultas esperadas y recuperadas") }}">
         <thead><tr>
-          {% for label in ['Consulta', 'Tipo', 'Ingrediente', 'Sustitutos', 'Advertencias'] %}<th scope="col">{{ label }}</th>{% endfor %}
-          {% if final %}<th scope="col">Ajustes</th>{% endif %}
-          <th scope="col">Evaluación</th>
+          {% for label in [_('Consulta'), _('Tipo'), _('Ingrediente'), _('Sustitutos'), _('Advertencias')] %}<th scope="col">{{ _(label) }}</th>{% endfor %}
+          {% if final %}<th scope="col">{{ _("Ajustes") }}</th>{% endif %}
+          <th scope="col">{{ _("Evaluación") }}</th>
         </tr></thead>
         <tbody>
           {% for row in rows %}
             <tr>
               <td>{{ row.query }}
-                {% if row.source_ids %}<details><summary>Fuentes de la etiqueta</summary>{{ source_list(row.source_ids, sources) }}</details>{% endif %}
+                {% if row.source_ids %}<details><summary>{{ _("Fuentes de la etiqueta") }}</summary>{{ source_list(row.source_ids, sources) }}</details>{% endif %}
               </td>
-              <td>{{ kinds[row.kind] }}{% if row.group %}<br><span class="muted">{{ 'Habitual' if row.group == 'habitual' else 'Especializada' }}</span>{% endif %}</td>
+              <td>{{ _(kinds[row.kind]) }}{% if row.group %}<br><span class="muted">{{ _('Habitual') if row.group == 'habitual' else _('Especializada') }}</span>{% endif %}</td>
               <td>{{ expected_and_shown(row.expected, row.returned, names) }}</td>
               <td>{{ expected_and_shown(row.expected_substitutes, row.substitutes, names) }}</td>
               <td>{{ expected_and_shown(row.expected_warnings, row.warnings, names) }}</td>
               {% if final %}<td>{{ expected_and_shown(row.expected_adjustments, row.adjustments, names) }}</td>{% endif %}
-              <td>{{ 'Acierto' if row.correct else 'Error' }}</td></tr>
+              <td>{{ _('Acierto') if row.correct else _('Error') }}</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  {% else %}<p class="notice">No hay consultas con estos filtros.</p>{% endif %}
+  {% else %}<p class="notice">{{ _("No hay consultas con estos filtros.") }}</p>{% endif %}
   {% if final %}
-    <p class="muted">Las consultas se escribieron para esta evaluación después de construir el catálogo. Las etiquetas se fijaron antes de obtener las métricas. Los resultados describen esta muestra editorial.</p>
+    <p class="muted">{{ _("Las consultas se escribieron para esta evaluación después de construir el catálogo. Las etiquetas se fijaron antes de obtener las métricas. Los resultados describen esta muestra editorial.") }}</p>
   {% else %}
-    <p class="muted">Las consultas y etiquetas se prepararon durante el desarrollo. Sirven para detectar regresiones.</p>
+    <p class="muted">{{ _("Las consultas y etiquetas se prepararon durante el desarrollo. Sirven para detectar regresiones.") }}</p>
   {% endif %}
 </section>
 {% endblock %}

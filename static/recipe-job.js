@@ -9,9 +9,9 @@
       if (!response.ok) throw new Error('status');
       const data = await response.json();
       if (data.status !== 'working') { window.location.reload(); return; }
-      progress(data.progress || 'En espera…');
+      progress(data.progress || script.dataset.waiting);
     } catch (_) {
-      progress('No pudimos consultar el estado. Reintentando…');
+      progress(script.dataset.retry);
     }
     setTimeout(poll, 2500);
   };

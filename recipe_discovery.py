@@ -32,12 +32,13 @@ def web_recipe_key(url):
     return "web:" + sha256(canonical.encode()).hexdigest()
 
 
-def search_web_recipes(query, path=None):
+def search_web_recipes(query, path=None, *, language="es"):
     query = " ".join(query.split())
-    provider_query = f"{query} ingredientes preparación receta"
-    response = WebSearchCache(path).cached_search(
-        "tavily-recipe-v2:" + query.casefold(), provider_query, TavilySearch(), commercial=False,
-    )
+    terms = {"en": "ingredients instructions recipe", "es": "ingredientes preparación receta",
+             "it": "ingredienti preparazione ricetta"}[language]
+    provider_query = f"{query} {terms}"
+    cache_key = f"tavily-recipe-v2:{query.casefold()}" if language == "es" else f"tavily-recipe-v3:{language}:{query.casefold()}"
+    response = WebSearchCache(path).cached_search(cache_key, provider_query, TavilySearch(), commercial=False)
     results = {}
     for hit in response["results"]:
         url = hit["url"]

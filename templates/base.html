@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="{{ interface_language() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
 <body class="site-layout">
   <aside class="site-navigation desktop-sidebar px-4 py-7 text-white">
     <a href="{{ url_for('home') }}" class="block rounded-lg px-3 font-display text-2xl font-semibold">Sazón Abroad</a>
-    <div class="mt-8">{{ navigation() }}</div>
+    <div class="desktop-nav-area mt-8">{{ navigation() }}</div>
   </aside>
   <header class="site-navigation mobile-navigation px-5 py-3 text-white">
     <details>
@@ -21,7 +21,7 @@
           <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
             <path d="M4 6h16M4 12h16M4 18h16"/>
           </svg>
-          Menú
+          {{ _("Menú") }}
         </span>
       </summary>
       <div class="mt-3">{{ navigation() }}</div>

@@ -1,33 +1,33 @@
 {% extends 'base.html' %}
 {% from 'components.html' import ingredient_card, relation_card, relation_list, substitution_gap %}
-{% block title %}Catálogo · Sazón Abroad{% endblock %}
+{% block title %}{{ _("Catálogo · Sazón Abroad") }}{% endblock %}
 {% block content %}
-<h1>Catálogo</h1>
+<h1>{{ _("Catálogo") }}</h1>
 <form method="get" class="card my-5 flex flex-wrap items-end gap-4">
-  <div><label for="category">Categoría</label>
-    <select id="category" name="category"><option value="">Todas</option>
-      {% for value in categories %}<option {% if value == category %}selected{% endif %}>{{ value }}</option>{% endfor %}
+  <div><label for="category">{{ _("Categoría") }}</label>
+    <select id="category" name="category"><option value="">{{ _("Todas") }}</option>
+      {% for value in categories %}<option value="{{ value }}" {% if value == category %}selected{% endif %}>{{ _(value) }}</option>{% endfor %}
     </select>
   </div>
-  <div><label for="status">Estado de la ficha</label>
-    <select id="status" name="status"><option value="">Todos</option>
-      {% for value in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ verification_labels[value] }}</option>{% endfor %}
+  <div><label for="status">{{ _("Estado de la ficha") }}</label>
+    <select id="status" name="status"><option value="">{{ _("Todos") }}</option>
+      {% for value in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ _(verification_labels[value]) }}</option>{% endfor %}
     </select>
   </div>
-  <button class="button">Filtrar</button>
+  <button class="button">{{ _("Filtrar") }}</button>
 </form>
-<p class="muted mb-3">{{ options|length }} de {{ total }} ingredientes</p>
+<p class="muted mb-3">{{ options|length }} {{ _("de") }} {{ total }} {{ _("ingredientes") }}</p>
 {% if selected %}
   <section id="ficha" class="mb-5 grid scroll-mt-4 items-start gap-4 lg:grid-cols-2">
     {{ ingredient_card(selected, sources, {}) }}
     {% if substitutes or warnings or selected.substitution_gaps %}
       <div class="space-y-3">
         {% if substitutes %}
-          <h2>Alternativas por uso</h2>
+          <h2>{{ _("Alternativas por uso") }}</h2>
           {{ relation_list(substitutes, sources, {}) }}
         {% endif %}
         {% if warnings %}
-          <h2>Evita estas confusiones</h2>
+          <h2>{{ _("Evita estas confusiones") }}</h2>
           {% for group in warnings %}{{ relation_card(group, sources, {}) }}{% endfor %}
         {% endif %}
         {% if selected.substitution_gaps %}
@@ -41,20 +41,20 @@
 {% endif %}
 {% if options %}
   <div class="table-wrap">
-    <table aria-label="Ingredientes del catálogo">
-      <thead><tr><th scope="col">Ingrediente</th><th scope="col">Nombre o referencia en Italia</th><th scope="col">Estado</th><th scope="col">Fuente</th></tr></thead>
+    <table aria-label="{{ _("Ingredientes del catálogo") }}">
+      <thead><tr><th scope="col">{{ _("Ingrediente") }}</th><th scope="col">{{ _("Nombre o referencia en Italia") }}</th><th scope="col">{{ _("Estado") }}</th><th scope="col">{{ _("Fuente") }}</th></tr></thead>
       <tbody>
         {% for item in options %}
           <tr>
             <td><a class="text-link" href="{{ url_for('catalog_page', category=category, status=status, ingredient=item.id, _anchor='ficha') }}">{{ item.name_es }}</a></td>
-            <td>{{ item.name_it or item.reference_it or '—' }}</td><td>{{ verification_labels[item.verification] }}</td>
-            <td>{% if item.sources %}<a class="text-link" href="{{ sources[item.sources[0]].url }}">Abrir fuente</a>{% else %}—{% endif %}</td>
+            <td>{{ item.name_it or item.reference_it or '—' }}</td><td>{{ _(verification_labels[item.verification]) }}</td>
+            <td>{% if item.sources %}<a class="text-link" href="{{ sources[item.sources[0]].url }}">{{ _("Abrir fuente") }}</a>{% else %}—{% endif %}</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 {% else %}
-  <p class="notice">No hay ingredientes con esos filtros.</p>
+  <p class="notice">{{ _("No hay ingredientes con esos filtros.") }}</p>
 {% endif %}
 {% endblock %}

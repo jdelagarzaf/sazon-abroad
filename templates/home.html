@@ -5,17 +5,17 @@
 <section class="card search-hero home-hero flex items-center p-6 sm:p-9">
   {{ search_hero_media() }}
   <div class="search-hero-content w-full space-y-5">
-    <h1>Cocina como en casa</h1>
-    <p class="max-w-xl text-lg">Encuentra ingredientes en Italia y guarda recetas de cualquier cocina.</p>
+    <h1>{{ _("Cocina como en casa") }}</h1>
+    <p class="max-w-xl text-lg">{{ _("Encuentra ingredientes donde compras y guarda recetas de cualquier cocina.") }}</p>
     {{ search_form() }}
     {{ search_examples() }}
   </div>
 </section>
-<section aria-label="Qué puedes encontrar" class="mt-8 grid gap-3 sm:grid-cols-3">
+<section aria-label="{{ _("Qué puedes encontrar") }}" class="mt-8 grid gap-3 sm:grid-cols-3">
   {% set features = [
-    ('Equivalencias', 'Encuentra nombres italianos y sustitutos para ingredientes mexicanos.', 'equivalencias', 'M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4'),
-    ('Recetas', 'Guarda tus platos favoritos y adapta sus ingredientes a lo que encuentres cerca.', 'recetas', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
-    ('Supermercados', 'Consulta qué ingredientes buscar en los supermercados italianos.', 'supermercados', 'M2 3h3l3 12h11l3-8H6m4 12h.01m7 0h.01M9 19a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm7 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z'),
+    (_('Equivalencias'), _('Encuentra nombres locales y sustitutos para tus ingredientes.'), 'equivalencias', 'M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4'),
+    (_('Recetas'), _('Guarda tus platos favoritos y adapta sus ingredientes a lo que encuentres cerca.'), 'recetas', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
+    (_('Supermercados'), _('Busca los ingredientes de tu carrito en tiendas de tu zona.'), 'supermercados', 'M2 3h3l3 12h11l3-8H6m4 12h.01m7 0h.01M9 19a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm7 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z'),
   ] %}
   {% for title, description, kind, icon in features %}
     <article class="home-feature home-feature--{{ kind }} space-y-3 rounded-2xl p-4">
@@ -31,8 +31,8 @@
 </section>
 <section id="recetas-guardadas" class="mt-10 space-y-4" aria-labelledby="home-recipes-heading">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 id="home-recipes-heading">Recetas guardadas</h2>
-    {% if recipes %}<a class="text-link" href="{{ url_for('recipes_page') }}">Ver todas</a>{% endif %}
+    <h2 id="home-recipes-heading">{{ _("Recetas guardadas") }}</h2>
+    {% if recipes %}<a class="text-link" href="{{ url_for('recipes_page') }}">{{ _("Ver todas") }}</a>{% endif %}
   </div>
   {% if recipes %}
     <div class="relative">
@@ -43,7 +43,7 @@
           </li>
         {% endfor %}
       </ul>
-      {% for direction, label in [('previous', 'Ver recetas anteriores'), ('next', 'Ver más recetas')] %}
+      {% for direction, label in [('previous', _('Ver recetas anteriores')), ('next', _('Ver más recetas'))] %}
         <button id="home-recipes-{{ direction }}" type="button" aria-label="{{ label }}" aria-controls="home-recipes" hidden
                 class="{{ 'left-2' if direction == 'previous' else 'right-2' }} absolute top-1/2 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-brand text-white shadow-md hover:bg-brand-dark">
           <svg aria-hidden="true" class="size-5 {{ 'rotate-180' if direction == 'previous' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -55,8 +55,8 @@
     <script src="{{ url_for('static', filename='recipe-strip.js') }}" defer></script>
   {% else %}
     <div class="notice flex flex-wrap items-center justify-between gap-3">
-      <p>Busca un plato y pulsa «Guardar y adaptar» para tenerlo a mano aquí.</p>
-      <a class="text-link" href="{{ url_for('find') }}">Buscar recetas</a>
+      <p>{{ _("Busca un plato y pulsa «Guardar y adaptar» para tenerlo a mano aquí.") }}</p>
+      <a class="text-link" href="{{ url_for('find') }}">{{ _("Buscar recetas") }}</a>
     </div>
   {% endif %}
 </section>

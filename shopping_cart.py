@@ -15,13 +15,16 @@ MAX_SEARCH_PRODUCTS = MAX_CART_ROWS
 class CartStore(DraftStore):
     table = "carts"
 
-    def current(self, owner):
+    def current(self, owner, *, create=True):
         # First access from two tabs creates the same cart atomically.
         with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            if create:
+                db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT data FROM carts WHERE owner=?", (owner,)).fetchone()
             if row:
                 return json.loads(row[0])
+            if not create:
+                return None
             cart = extract_recipe("producto")
             cart.update(id=uuid4().hex, revision=0, title="Mi carrito", rows=[], is_cart=True)
             db.execute("INSERT INTO carts VALUES (?,?,?,?)", (cart["id"], owner, 0, json.dumps(cart, ensure_ascii=False)))

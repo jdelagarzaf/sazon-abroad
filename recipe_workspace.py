@@ -43,7 +43,7 @@ INGREDIENT_UNITS = UNITS.keys() | {
 def split_line(line):
     """Only extract explicit leading amounts; ambiguous text remains editable."""
     line = re.sub(r"^\s*[-•*]\s*", "", line).strip()
-    qualifier = re.fullmatch(r"(.+?)\s+(al gusto|cantidad necesaria)", line, flags=re.I)
+    qualifier = re.fullmatch(r"(.+?)\s+(al gusto|cantidad necesaria|to taste|as needed|a piacere|q\.?\s*b\.?)", line, flags=re.I)
     if qualifier:
         return {"name": qualifier[1], "amount": qualifier[2]}
     line = re.sub(r"^(\d+(?:[.,]\d+)?)(?=(?:kg|g|ml|l)\s)", r"\1 ", line, flags=re.I)
@@ -58,7 +58,7 @@ def split_line(line):
         return {"name": line, "amount": ""}
     number, unit, rest = match.groups()
     if normalize(unit or "") in INGREDIENT_UNITS:
-        return {"name": re.sub(r"^de\s+", "", rest, flags=re.I), "amount": f"{number} {unit}"}
+        return {"name": re.sub(r"^(?:de|of|di)\s+", "", rest, flags=re.I), "amount": f"{number} {unit}"}
     return {"name": f"{unit or ''} {rest}".strip(), "amount": number}
 
 
@@ -68,14 +68,17 @@ def extract_recipe(raw, *, max_rows=MAX_ROWS):
         raise ValueError("Pega una receta de entre 1 y 6000 caracteres.")
     ingredients, steps, mode, title = [], [], "ingredients", "Mi receta"
     lines = [line.strip() for line in raw.splitlines() if line.strip()]
-    has_header = any(normalize(line.rstrip(":")) == "ingredientes" for line in lines)
+    ingredient_headers = {"ingredientes", "ingredients", "ingredienti"}
+    step_headers = {"preparacion", "instrucciones", "pasos", "elaboracion", "instructions", "preparation", "steps",
+                    "preparazione", "istruzioni", "procedimento", "passaggi"}
+    has_header = any(normalize(line.rstrip(":")) in ingredient_headers for line in lines)
     if has_header:
         mode = "title"
     for line in lines:
         heading = normalize(line.rstrip(":"))
-        if heading == "ingredientes":
+        if heading in ingredient_headers:
             mode = "ingredients"
-        elif heading in {"preparacion", "instrucciones", "pasos", "elaboracion"}:
+        elif heading in step_headers:
             mode = "steps"
         elif mode == "title":
             title = line[:120]
