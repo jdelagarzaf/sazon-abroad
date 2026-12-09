@@ -56,7 +56,7 @@ Un resultado incluye título, enlace, dominio, fragmento y fecha UTC. Después d
 
 El proveedor busca la web; no constituye una API de inventario. La aplicación rechaza redes sociales, foros, páginas editoriales y resultados sin señales comerciales pertinentes, pero el filtro no verifica el producto exacto. Por eso la interfaz conserva **producto por comprobar, stock desconocido y sucursal/envío por comprobar**, incluso si el título parece una página de producto. No etiqueta automáticamente ningún resultado como producto confirmado ni afirma que una tienda tenga toda la receta. La cobertura de productos verificados permanece en cero hasta contar con una comprobación independiente. Tampoco muestra precios inventados.
 
-Los enlaces manuales son apoyo y no se cuentan como resultados de la integración. Las URL de resultados se filtran para esquemas HTTP/HTTPS, sin credenciales ni destinos privados literales; la aplicación no descarga páginas de comercios ni ejecuta su contenido.
+Los enlaces manuales son apoyo y no se cuentan como resultados de la integración. **Consultar precios** lee fichas públicas por HTTPS y usa una sesión de navegador temporal para seleccionar **Milano 20121, Piazza della Scala** en Esselunga. Utiliza Chrome, Edge o el Chromium instalado con Playwright. En un equipo sin navegador compatible, instala Chromium con `python -m playwright install chromium` desde el entorno virtual. La consulta tampoco gasta créditos de Tavily. Si la tienda asignada carece de precio legible, se pueden consultar otras fichas pertinentes según las preferencias. El carrito indica la tienda y, cuando se seleccionó, la zona de la cotización. Las fichas sin una oferta pública inequívoca muestran «Precio sin confirmar».
 
 ## Comprobación y revisión pendiente
 

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
@@ -121,6 +122,41 @@ class CartTests(unittest.TestCase):
             self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('sale'): 'esselunga'}).status_code, 303)
             self.assertEqual(self.post(action='reset_store_plan').status_code, 303)
             lookup.assert_not_called()
+
+    def test_price_check_uses_assigned_pages_and_keeps_partial_totals(self):
+        name = 'olio di semi di girasole'
+        self.add(self.recipe('1250 ml', name))
+        self.add(self.recipe('Al gusto', 'sale'))
+        conad = 'https://spesaonline.conad.it/p/conad-olio-di-semi-di-girasole-1-litro--197826'
+        esselunga = 'https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/353141/smart-olio-di-semi-di-girasole-1-l'
+        salt = 'https://spesaonline.conad.it/p/conad-sale-alimentare-fino-1000-g--10679905'
+        cart = self.carts.current(self.owner)
+        cart['stores'] = {'requested': [name, 'sale'], 'preferred': ['conad'], 'errors': [], 'searches': [
+            {'product': name, 'queried_at': '2026-12-03', 'results': [{'title': name, 'url': url} for url in (conad, esselunga)]},
+            {'product': 'sale', 'queried_at': '2026-12-03', 'results': [{'title': 'Sale fino', 'url': salt}]},
+        ]}
+        self.carts.save(self.owner, cart, cart['revision'])
+        self.assertIn('Consultar precios', self.client.get('/mi-carrito').get_data(as_text=True))
+        now = datetime.now(timezone.utc).isoformat()
+        responses = {conad: {'checked_at': now, 'cents': 189, 'product_name': 'Olio di semi di girasole 1 litro'},
+                     salt: {'checked_at': now}}
+        with patch('recipe_routes.jobs.submit', side_effect=lambda fn: fn()), \
+             patch('store_prices.fetch_price', side_effect=responses.__getitem__) as fetch, \
+             patch('recipe_routes.StoreSearchService.search') as lookup:
+            self.assertEqual(self.post(action='prices').status_code, 303)
+            self.assertEqual({call.args[0] for call in fetch.call_args_list}, {conad, salt})
+            self.assertEqual(self.post(action='prices').status_code, 303)
+            self.assertEqual(fetch.call_count, 2)
+            lookup.assert_not_called()
+        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertIn('1,89 € · precio publicado', page)
+        self.assertIn('3,78 €</strong> · 2 envases', page)
+        self.assertIn('1 de 2 con precio', page)
+        self.assertIn('Precio sin confirmar', page)
+        self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key(name): 'esselunga'}).status_code, 303)
+        reassigned = self.client.get('/mi-carrito').get_data(as_text=True)
+        self.assertNotIn('1,89 € · precio publicado', reassigned)
+        self.assertIn('0 de 2 con precio', reassigned)
 
     def test_existing_cart_can_apply_a_culinary_option_and_find_a_specialty_listing(self):
         response = self.client.post('/mi-receta/importar', data={'csrf': self.csrf, 'recipe': 'chilaquiles_verdes'})

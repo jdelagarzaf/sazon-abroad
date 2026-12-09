@@ -52,6 +52,94 @@
         "title": "Bianchi Mais Dolce Cotto a Vapore 450 g",
         "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Zuppe-e-piatti-pronti/Verdura-cotta/Bianchi-Mais-Dolce-Cotto-a-Vapore-450-g/p/27213"
       }
+    ],
+    "pomodoro ramato": [
+      {
+        "title": "Esselunga Naturama Pomodoro ramato 500 g",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/763726/esselunga-naturama-pomodoro-ramato-500-g",
+        "reference_checked_on": "2026-12-03"
+      },
+      {
+        "title": "Pomodori Grappolo BIO 500 g",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Frutta-e-verdura-biologica/Verdura-biologica/Pomodori-Grappolo-BIO%2C-500-g/p/70930",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "cipolle dorate": [
+      {
+        "title": "Cipolle Dorate 1 kg",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Verdura-fresca/Aglio-e-cipolle/Cipolle-Dorate%2C-1-kg/p/123086",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "aglio bianco": [
+      {
+        "title": "Aglio Bianco Secco Italia 125 g Conad",
+        "url": "https://spesaonline.conad.it/p/conad-percorso-qualita-aglio-bianco-secco-italia-cal-45-60-125-g--10745498",
+        "reference_checked_on": "2026-12-03"
+      },
+      {
+        "title": "Aglio Sulmona, 150 g",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Verdura-fresca/Aglio-e-cipolle/Aglio-Sulmona%2C-150-g/p/40608",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "avocado hass": [
+      {
+        "title": "Avocado Hass 250 g",
+        "url": "https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Frutta-fresca/Frutta-esotica/Avocado-Hass%2C-250-g/p/64091",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "brodo di pollo": [
+      {
+        "title": "Star Gran Brodo Pollo 1000 ml",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/401049/star-il-mio-brodo-di-pollo-1000-ml",
+        "reference_checked_on": "2026-12-03"
+      },
+      {
+        "title": "Star Gran Brodo Pollo 1000 ml",
+        "url": "https://www.spesaonline.unes.it/u2/Dispensa-salata/Olio%2C-aceto%2C-sale-e-spezie/Insaporitori-e-zafferano/Star-Gran-Brodo-Pollo-1000-ml/p/119011",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "sale fino": [
+      {
+        "title": "Smart Sale marino alimentare fino 1000 g",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/371021/smart-sale-marino-alimentare-fino-1000-g",
+        "reference_checked_on": "2026-12-03"
+      },
+      {
+        "title": "Sale Marino Iodato Fino U! 1 kg",
+        "url": "https://www.spesaonline.unes.it/u2/Dispensa-salata/Olio%2C-aceto%2C-sale-e-spezie/Sale/Sale-Marino-Iodato-Fino-U%21-Confronta-e-Risparmia/p/400307",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "olio di semi di girasole": [
+      {
+        "title": "Olio di Semi di Girasole 1 litro Conad",
+        "url": "https://spesaonline.conad.it/p/conad-olio-di-semi-di-girasole-1-litro--197826",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "tortillas di mais": [
+      {
+        "title": "Tortillas di Mais Guanajuato 250 g",
+        "url": "https://www.kathay.it/collections/pane-e-tortillas/products/tortillas-di-mais-guanajuato-250-g",
+        "reference_checked_on": "2026-12-03"
+      },
+      {
+        "title": "Tortillas di mais 12 cm 500 g",
+        "url": "https://www.mexsabores.com/es/product-page/tortillas-di-mais-12-cm-500g",
+        "reference_checked_on": "2026-12-03"
+      }
+    ],
+    "chile pasilla seco": [
+      {
+        "title": "Pasilla Secco Xatze 75 g",
+        "url": "https://www.mexsabores.com/es/product-page/pasilla-secco-xatze",
+        "reference_checked_on": "2026-12-03"
+      }
     ]
   }
 }

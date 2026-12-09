@@ -74,11 +74,18 @@ ITALIAN_RETAIL_NAMES = {
     "panna acida": ("panna acida", "sour cream", "creme fraiche"),
     "pollo cotto sfilacciato": ("pollo cotto sfilacciato", "pollo sfilacciato", "pollo arrosto intero", "pollo allo spiedo"),
     "petto di pollo": ("petto di pollo", "fettine di petto di pollo", "fettine sottili di petto di pollo", "filetto di pollo", "filetti di pollo"),
+    "pomodoro": ("pomodoro ramato", "pomodori ramati", "pomodori grappolo", "pomodoro", "pomodori"),
+    "cipolla": ("cipolle dorate", "cipolle bionde", "cipolla", "cipolle"),
+    "aglio": ("aglio bianco", "aglio fresco", "aglio"),
+    "avocado": ("avocado hass", "avocado"),
+    "brodo di pollo": ("brodo di pollo", "gran brodo pollo", "brodo pollo"),
+    "tortilla di mais": ("tortillas di mais", "tortilla di mais", "tortillas de maíz"),
+    "peperoncino pasilla essiccato": ("chile pasilla seco", "peperoncino pasilla essiccato", "pasilla secco", "dried pasilla"),
 }
 SPECIALTY_PRODUCTS = {"tomatillo fresco", "physalis philadelphica", "tomatillos interi in scatola", "epazote fresco",
                       "dysphania ambrosioides", "epazote essiccato", "peperoncino guajillo", "guajillo", "peperoncino serrano",
                       "tostadas di mais", "tortilla di mais croccante tostada messicana", "chipotle in salsa adobo",
-                      "peperoncini chipotle in salsa adobo"}
+                      "peperoncini chipotle in salsa adobo", "tortilla di mais", "peperoncino pasilla essiccato"}
 FORM_EXCLUSIONS = {
     "peperoncini piccanti freschi": {"secco", "secchi", "essiccato", "essiccati", "macinato", "macinati", "sottolio", "sottaceto", "farciti", "conserva"},
     "primosale di latte vaccino": {"capra", "pecora", "caprino", "ovino"},
@@ -89,6 +96,13 @@ FORM_EXCLUSIONS = {
     "epazote fresco": {"secco", "essiccato", "hojuelas", "fiocchi", "dried", "semi", "semillas", "seeds"},
     "chile guajillo": {"salsa", "condimento", "seasoning", "pasta"},
     "pannocchie di mais fresche": {"precotto", "precotte", "cotte", "scatola", "conserva"},
+    "pomodoro ramato": {"salsa", "sugo", "passata", "polpa", "pelati", "pesto", "essiccati", "secco"},
+    "cipolle dorate": {"soffritto", "surgelata", "surgelate", "patatine", "sottaceto", "gusto"},
+    "aglio bianco": {"soffritto", "surgelato", "surgelati", "granulare", "macinato", "polvere", "pesto", "nero", "cubetti"},
+    "avocado hass": {"calve", "guacamole", "salsa", "maionese", "lime", "olio", "condimento"},
+    "brodo di pollo": {"dado", "dadi", "granulare", "concentrato", "mellin"},
+    "tortilla": {"chips", "nachips", "nachos", "croccante"},
+    "tortillas di mais": {"chips", "nachips", "nachos", "frumento", "crocante", "croccante", "horeca"},
 }
 
 
@@ -96,12 +110,21 @@ def retail_names(product, language):
     return ITALIAN_RETAIL_NAMES.get(normalize(product), ()) if language.casefold() == "it" else ()
 
 
+def shopping_product(item, language):
+    name = item["name"]
+    origins = item.get("origins", [])
+    if language.casefold() == "it" and normalize(name) == "tortilla" and origins and all(
+            normalize(origin["name"]) == "tortilla de maiz" for origin in origins):
+        return "tortilla di mais"
+    return name
+
+
 def known_product_links(product, language):
     names = retail_names(product, language)
     if not names:
         return []
     catalog = store_product_catalog()
-    return [{**hit, "reference_checked_on": catalog["checked_on"]} for hit in catalog["products"].get(names[0], [])]
+    return [{"reference_checked_on": catalog["checked_on"], **hit} for hit in catalog["products"].get(names[0], [])]
 
 
 @lru_cache(maxsize=1)
@@ -191,6 +214,8 @@ def commercial_result(hit, product, retailers, *, language="it"):
     strong = bool(re.search(r"/(?:p|product|products|prodotto|pd)/", path) or re.search(r"(?:\d{8,}|/p\d{5,})", path)
                   or (domain_matches(host, "mexsabores.com") and re.search(r"/product-page/[^/]+/?$", path))
                   or (retailer["id"] == "coop" and re.match(r"/il-prodotto-coop/[^/]+/[^/]+/[^/]+/[^/]+/[^/]+/?$", path)))
+    if retailer["id"] == "esselunga" and "/store/menu/" in path:
+        return None
     catalog = bool(re.search(r"/(?:prodotti|catalogo|spesa-online)/.+", path))
     if not strong and not catalog:
         return None
