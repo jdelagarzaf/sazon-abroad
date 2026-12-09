@@ -1,6 +1,6 @@
 # IA local: instalación y configuración
 
-La pantalla **Adaptar con IA** (`/adaptar`) procesa ingredientes y preguntas libres con Ollama. El catálogo México–Italia sigue disponible en **Búsqueda** y aporta contexto documental cuando coincide con el trayecto y los idiomas solicitados. Las recetas y la evaluación histórica conservan su funcionamiento.
+En **Search** (`/busqueda`), la **búsqueda avanzada** procesa ingredientes y preguntas libres con Ollama. El catálogo México–Italia aporta contexto documental cuando coincide con el trayecto y los idiomas de **Settings**.
 
 ## Ejecutar
 
@@ -24,7 +24,7 @@ ollama pull gemma3:4b
 .\.venv\Scripts\python -m flask --app app run
 ```
 
-Abre <http://127.0.0.1:5000/adaptar>. La primera consulta carga el modelo; las siguientes pueden ser más rápidas. La descarga del modelo necesita conexión; la inferencia posterior se ejecuta localmente. Las fotografías externas del resto de la aplicación conservan sus URL habituales.
+Abre <http://127.0.0.1:5000/busqueda?advanced=1>. La primera consulta carga el modelo; las siguientes pueden ser más rápidas. La descarga del modelo necesita conexión; la inferencia posterior se ejecuta localmente. Las fotografías externas del resto de la aplicación conservan sus URL habituales.
 
 ### Distribución portátil en este checkout
 
@@ -93,7 +93,7 @@ Para un uso reconocido con opciones documentadas y sin restricciones expresas, e
 
 La caché reside en memoria, dura una hora y conserva como máximo 128 consultas por proceso. Su clave incluye contexto completo, restricciones, presentación, países, idiomas, ciudad, modelo, parámetros, versión del prompt y evidencia documental. Se pierde al reiniciar; no incorpora propuestas al catálogo. Los fallos no se cachean.
 
-La inferencia se solicita con un POST explícito. Cargar `/adaptar` no llama al modelo. Si falta el servicio o el modelo, el formulario conserva la consulta. Las respuestas HTTP diferencian entrada inválida (400), salida inválida (502), servicio/modelo/configuración no disponible (503) y timeout (504). El usuario puede reintentar o abrir el buscador documental.
+La inferencia se solicita con **Adapt with AI** en la búsqueda avanzada. Abrir la página o pulsar **Search** no llama al modelo. Si falta el servicio o el modelo, el formulario conserva la consulta. Las respuestas HTTP diferencian entrada inválida (400), salida inválida (502), servicio/modelo/configuración no disponible (503) y timeout (504).
 
 ## Comprobar
 

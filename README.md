@@ -16,7 +16,7 @@ En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <htt
 
 ## Adaptación con IA local
 
-La nueva pantalla **Adaptar con IA** permite preguntas libres e ingredientes fuera del catálogo, con México → Italia como configuración inicial y otros trayectos experimentales. Usa un modelo local a través de Ollama y distingue el nombre del original de una sustitución por uso. Las propuestas se muestran pendientes de verificación culinaria.
+En **Search**, abre **Advanced search** para adaptar ingredientes con Ollama. Puedes hacer preguntas libres y añadir el uso, la presentación y las restricciones del ingrediente. El trayecto y los idiomas se configuran en **Settings**. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
 
 Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental y la evaluación histórica siguen disponibles.
 

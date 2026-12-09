@@ -138,11 +138,19 @@ def settings():
                            ingredient_languages=INGREDIENT_LANGUAGES, countries=COUNTRY_SUGGESTIONS), 400 if error else 200
 
 
-@app.get("/busqueda")
+@app.route("/busqueda", methods=["GET", "POST"])
 def find():
+    if request.method == "POST":
+        if request.form.get("mode") == "adapt":
+            return adapt_search()
+        query = request.form.get("q", "")[:160].strip()
+        return redirect(url_for("find", q=query or None), code=303)
+    values = recipe_context()
+    if request.args.get("advanced") == "1":
+        return render_template("find.html", query=request.args.get("q", "")[:500], values=values, advanced=True)
     query = request.args.get("q", "")[:160].strip()
     if not query:
-        return render_template("find.html", query=query)
+        return render_template("find.html", query=query, values=values)
     bookmarks = recipe_bookmarks()
     saved_recipes = saved_recipe_matches(bookmarks.values(), query)
     web_requested = not saved_recipes or request.args.get("web") == "1"
@@ -177,7 +185,7 @@ def find():
         if not lookup.context or lookup.use == use
     ]
     return render_template(
-        "find.html", query=query, lookup=lookup, matches=matches, selected=selected,
+        "find.html", query=query, values=values, lookup=lookup, matches=matches, selected=selected,
         context=context, sources=catalog["sources"], photos=load_photos(),
         saved_recipes=saved_recipes, web_requested=web_requested,
         web_recipes=web_recipes, web_error=web_error, google_url=google_url,
@@ -243,24 +251,28 @@ def catalog_page():
     )
 
 
-@app.route("/adaptar", methods=["GET", "POST"])
-def adapt_ingredient():
-    values = {**AdaptationRequest(query=request.args.get("q", "")[:500], **recipe_context()).__dict__}
+@app.get("/adaptar")
+def legacy_adaptation():
+    return redirect(url_for("find", q=request.args.get("q", "")[:500], advanced=1, _anchor="advanced-search"))
+
+
+def adapt_search():
+    values = {**recipe_context(), "query": request.form.get("q", "")}
+    values.update({key: request.form.get(key, "") for key in ("culinary_use", "preparation", "restrictions")})
     response, error, error_code, status = None, None, None, 200
-    if request.method == "POST":
-        values.update({key: request.form.get(key, values[key]) for key in ("query", "culinary_use", "preparation", "restrictions")})
-        try:
-            context = AdaptationRequest.from_mapping(values)
-            catalog, index = get_catalog()
-            client = OllamaClient(ModelSettings.from_env())
-            response = adaptation_service.adapt(context, catalog, index, client)
-        except ValueError as exc:
-            error, error_code, status = str(exc), "input", 400
-        except ModelError as exc:
-            error, error_code = str(exc), exc.code
-            status = 504 if exc.code == "timeout" else 502 if exc.code == "invalid_response" else 503
+    try:
+        context = AdaptationRequest.from_mapping(values)
+        catalog, index = get_catalog()
+        client = OllamaClient(ModelSettings.from_env())
+        response = adaptation_service.adapt(context, catalog, index, client)
+    except ValueError as exc:
+        error, error_code, status = str(exc), "input", 400
+    except ModelError as exc:
+        error, error_code = str(exc), exc.code
+        status = 504 if exc.code == "timeout" else 502 if exc.code == "invalid_response" else 503
     return render_template(
-        "adapt.html", values=values, adaptation=response, error=error, error_code=error_code,
+        "find.html", query=values["query"], values=values, advanced=True,
+        adaptation=response, adaptation_error=error, adaptation_error_code=error_code,
     ), status
 
 

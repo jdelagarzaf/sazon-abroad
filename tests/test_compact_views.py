@@ -109,7 +109,7 @@ class CompactViewTests(unittest.TestCase):
         response = {"result": result, "sources": {}, "model": "fixture", "elapsed_seconds": 1,
                     "cached": False, "name_only": False}
         with patch("app.adaptation_service.adapt", return_value=response):
-            page = self.client.post("/adaptar", data={"query": "quesillo para quesadillas"})
+            page = self.client.post("/busqueda", data={"mode": "adapt", "q": "quesillo para quesadillas"})
         self.assertEqual(page.status_code, 200)
         text = DisclosureText(page.get_data(as_text=True))
         for content in [result["warnings"][0], self.mozzarella["adaptation"], self.mozzarella["limitations"],

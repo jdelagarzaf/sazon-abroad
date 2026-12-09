@@ -51,12 +51,12 @@ class SitePreferencesTests(unittest.TestCase):
     def test_site_language_and_shopping_language_are_independent(self):
         self.save_settings(language="it", destination_country="Germania", city="Berlin")
         with patch("app.adaptation_service.adapt", side_effect=ValueError("test")) as adapt:
-            self.client.post("/adaptar", data={"query": "Chile poblano", "destination_country": "Italia"})
+            self.client.post("/busqueda", data={"mode": "adapt", "q": "Chile poblano", "destination_country": "Italia"})
         context = adapt.call_args.args[0]
         self.assertEqual((context.ui_language, context.target_language, context.city), ("it", "de", "Berlin"))
         self.assertEqual((context.origin_country, context.destination_country, context.query),
                          ("México", "Alemania", "Chile poblano"))
-        page = self.client.get("/adaptar").get_data(as_text=True)
+        page = self.client.get("/busqueda?advanced=1").get_data(as_text=True)
         self.assertIn("Messico → Germania · Berlin", page)
         self.assertNotIn('name="destination_country"', page)
 
