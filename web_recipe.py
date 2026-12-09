@@ -1,4 +1,4 @@
-"""Import the ingredient list published by a public recipe page."""
+"""Import the name, ingredients, and preparation published by a recipe page."""
 
 from contextlib import closing
 from functools import lru_cache
@@ -11,12 +11,18 @@ import ssl
 from time import monotonic
 from urllib.parse import quote, urljoin, urlsplit
 
-from recipe_markup import ingredients_from_markup
+from recipe_markup import ingredients_from_markup, read_markup, steps_from_markup
 from schema_data import StructuredData, schema_nodes, schema_type
 from store_search import public_url
 
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 MAX_WEB_ROWS = 64
+DISH_PREFIX = re.compile(
+    r"^(?:qu[eé] (?:tiene[n]?|lleva[n]?|es|son)|c[oó]mo (?:hacer|preparar|cocinar)|"
+    r"receta(?: (?:f[aá]cil|casera|tradicional|aut[eé]ntica))* de|how to (?:make|prepare|cook)|"
+    r"what (?:is|are)|recipe for)\s+",
+    re.I,
+)
 
 
 class WebRecipeError(ValueError):
@@ -81,6 +87,34 @@ def plain_text(value):
     return " ".join(text.split())
 
 
+def dish_title(value):
+    title = re.sub(r"^[^\w]+", "", plain_text(value).split("|", 1)[0]).strip()
+    if prefix := DISH_PREFIX.match(title):
+        title = re.sub(r"^(?:el|la|los|las|un|una|the)\s+", "", title[prefix.end():], flags=re.I)
+        title = re.split(r"[,?:]", title, maxsplit=1)[0]
+    title = re.sub(r"\s+paso a paso\s*$", "", title, flags=re.I).rstrip(" .!?")
+    return (title[:1].upper() + title[1:])[:120]
+
+
+def instruction_steps(value):
+    if isinstance(value, list):
+        return [step for item in value for step in instruction_steps(item)]
+    if isinstance(value, dict):
+        nested = value.get("itemListElement") or value.get("item")
+        if nested:
+            return instruction_steps(nested)
+        text = value.get("text") or (value.get("name") if schema_type(value, "HowToStep") else "")
+        return instruction_steps(text)
+    if isinstance(value, str):
+        lines = re.split(r"\r?\n|<br\s*/?>|</(?:p|li|div)\s*>", unescape(value), flags=re.I)
+        return [text for line in lines if (text := step_text(line))]
+    return []
+
+
+def step_text(value):
+    return re.sub(r"^(?:(?:paso|step)\s+)?\d+[.)]\s+", "", plain_text(value), flags=re.I)
+
+
 def recipe_ingredient(item):
     if isinstance(item, dict):
         if schema_type(item, "ListItem"):
@@ -139,10 +173,19 @@ def read_recipe(html, url=""):
         if ingredients:
             recipe = node
             break
+    title = dish_title(recipe.get("name"))
+    steps = instruction_steps(recipe.get("recipeInstructions"))
     fallback_yield = ""
-    if not ingredients:
-        rows, fallback_yield = ingredients_from_markup(html)
-        ingredients = [line for row in rows if (line := plain_text(row)) and not line.endswith(":")]
+    if not (title and ingredients and steps):
+        markup = read_markup(html)
+        rows, fallback_yield, start = ingredients_from_markup(markup)
+        if not ingredients:
+            ingredients = [line for row in rows if (line := plain_text(row)) and not line.endswith(":")]
+        if not title:
+            title = next((name for tag, text, linked in markup.blocks
+                          if tag == "h1" and not linked and (name := dish_title(text))), "")
+        if not steps:
+            steps = [text for step in steps_from_markup(markup, start) if (text := step_text(step))]
     if not ingredients:
         raise WebRecipeError("La página no publica una lista de ingredientes que se pueda importar.")
     if len(ingredients) > MAX_WEB_ROWS:
@@ -157,8 +200,9 @@ def read_recipe(html, url=""):
     if isinstance(cuisine, list):
         cuisine = ", ".join(value for item in cuisine if (value := plain_text(item)))
     return {
-        "title": plain_text(recipe.get("name"))[:120],
+        "title": title,
         "ingredients": ingredients,
+        "steps": steps,
         "yield": (plain_text(servings) or fallback_yield)[:80],
         "language": language.lower().split("-")[0] if re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*", language) else "",
         "photo_url": recipe_image(recipe.get("image"), url) or social_image(parser, url),

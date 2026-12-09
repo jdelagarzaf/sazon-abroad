@@ -37,7 +37,7 @@ La consolidación suma fracciones exactas cuando producto, presentación y unida
 
 ## Pasos y sustituciones
 
-La preparación de una receta web se consulta en el sitio original. Los pasos que decidas pegar o añadir quedan en tu copia editable. La tabla muestra el producto elegido, la cantidad y el ingrediente original. El icono **?** conserva los ajustes y limitaciones de cada propuesta. El carrito suma cantidades compatibles al distribuir la compra entre tiendas.
+El editor muestra los pasos publicados en los datos de la receta o en una sección de preparación que pueda identificar en la página. Incluye un enlace a la fuente. Al abrir una receta guardada antes de esta función, la app intenta recuperar el nombre del plato y completar los pasos vacíos. Conserva los títulos y los pasos que ya editaste. La tabla muestra el producto elegido, la cantidad y el ingrediente original. El icono **?** conserva los ajustes y limitaciones de cada propuesta. El carrito suma cantidades compatibles al distribuir la compra entre tiendas.
 
 Cambiar país, idiomas, restricciones, nombre, uso o presentación invalida las propuestas afectadas y la búsqueda de comercios. Editar solo una cantidad conserva las opciones. Cambiar solo la ciudad conserva las traducciones y descarta las búsquedas anteriores. La selección de un sustituto es independiente del término local del original. Al regenerar, se actualiza la selección principal; solo se conserva una cantidad de sustituto ya introducida si sigue siendo exactamente el mismo producto.
 

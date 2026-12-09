@@ -7,7 +7,8 @@ from unittest.mock import Mock, patch
 
 from app import app, recipe_image_signature, web_recipe_signature
 from recipe_discovery import RecipeBookmarks, web_recipe_key
-from recipe_workspace import DraftStore
+from recipe_routes import web_draft_id
+from recipe_workspace import DraftStore, extract_recipe
 from store_search import StoreSearchError, StoreSearchService
 from web_recipe import WebRecipeError, public_addresses, read_recipe
 
@@ -85,7 +86,11 @@ class RecipeDiscoveryTests(unittest.TestCase):
         document = read_recipe('''<html lang="es-MX"><script type="application/ld+json">
             {"@graph": [{"@type": "Recipe", "name": "Mole poblano paso a paso",
              "image": {"@type": "ImageObject", "contentUrl": "/photos/mole-original.jpg"},
-             "recipeYield": ["4", "4 raciones"], "recipeIngredient": ["200 g de jitomate", "2 o 3 dientes de ajo", "Cebolla, 75 g"]}]}
+             "recipeYield": ["4", "4 raciones"], "recipeIngredient": ["200 g de jitomate", "2 o 3 dientes de ajo", "Cebolla, 75 g"],
+             "recipeInstructions": [{"@type": "HowToSection", "name": "Salsa", "itemListElement": [
+                 {"@type": "HowToStep", "text": "Tuesta los ingredientes."},
+                 {"@type": "HowToStep", "text": "Licúa hasta obtener una salsa."}
+             ]}]}]}
             </script></html>''', url)
         with patch("recipe_routes.fetch_web_recipe", return_value=document) as fetch, patch("recipe_routes.jobs.submit") as submit:
             recipe = self.client.post("/recetas/guardadas", data=form)
@@ -96,6 +101,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertIn("2 o 3 dientes", page)
             self.assertIn("75 g", page)
             self.assertIn("4 raciones", page)
+            self.assertIn("Tuesta los ingredientes.", page)
             self.assertIn("Ver preparación en example.com", page)
             self.assertIn("Añadir todos al carrito", page)
             self.assertIn("Regenerar propuesta", page)
@@ -104,6 +110,8 @@ class RecipeDiscoveryTests(unittest.TestCase):
                 identity = session["recipe_owner"]
             database = DraftStore(app.config["RECIPE_DB"])
             draft = database.get(identity, draft_id)
+            self.assertEqual(draft["title"], "Mole poblano")
+            self.assertEqual(draft["steps"], ["Tuesta los ingredientes.", "Licúa hasta obtener una salsa."])
             draft["rows"][0]["amount"] = "250 g"
             database.save(identity, draft, draft["revision"])
             self.assertEqual(self.client.post("/recetas/guardadas", data=form).location, recipe.location)
@@ -154,12 +162,15 @@ class RecipeDiscoveryTests(unittest.TestCase):
         html = """
             <h2><a href="#">Ingredientes</a></h2><ul><li><a href="/quesos">Quesos</a></li></ul>
             <article>
+              <h1>▷ ¿Qué tiene el guiso? | Cocina</h1>
               <h2>Ingredientes (para 2 personas):</h2>
               <p>Salsa:<br>200 g de <strong>jitomate</strong><br>Sal al gusto</p>
               <p><strong>Para servir</strong></p>
               <ul><li>Huevos: 2</li><li>Cebolla: 75 g</li></ul>
               <h2>Cómo preparlo:</h2>
               <p>1. Mezcla todos los ingredientes en una olla y cocina a fuego lento.</p>
+              <p>Recomendaciones del editor.</p>
+              <ul><li><a href="/otras">Artículos relacionados</a></li></ul>
             </article>
         """
         with patch("web_recipe.fetch_html", return_value=html), \
@@ -170,9 +181,44 @@ class RecipeDiscoveryTests(unittest.TestCase):
         self.assertIn("Cola llena.", page_html)
         draft_id = page.request.path.rsplit("/", 1)[-1]
         draft = DraftStore(app.config["RECIPE_DB"]).get(identity, draft_id)
+        self.assertEqual(draft["title"], "Guiso")
+        self.assertEqual(draft["steps"], ["Mezcla todos los ingredientes en una olla y cocina a fuego lento."])
         self.assertEqual(draft["source_yield"], "2 personas")
         self.assertEqual([(row["name"], row["amount"]) for row in draft["rows"]],
                          [("jitomate", "200 g"), ("Sal", "al gusto"), ("Huevos", "2"), ("Cebolla", "75 g")])
+
+    def test_existing_drafts_load_source_details_once_and_keep_edits(self):
+        identity = "legacy-owner"
+        database_path = app.config["RECIPE_DB"]
+        bookmarks, drafts = RecipeBookmarks(database_path), DraftStore(database_path)
+        article_title = "▷ ¿Qué tiene el guiso? | Cocina"
+        with self.client.session_transaction() as session:
+            session["recipe_owner"] = identity
+        for edited in (False, True):
+            with self.subTest(edited=edited):
+                url = f"https://example.com/recetas/guiso/{int(edited)}"
+                key = web_recipe_key(url)
+                bookmarks.save(identity, key, {
+                    "key": key, "title": article_title, "url": url, "domain": "example.com",
+                })
+                old = extract_recipe("250 g de cebolla")
+                old.update(title="Mi guiso" if edited else article_title, source_web={"url": url, "domain": "example.com"})
+                if edited:
+                    old["steps"] = ["Mi preparación."]
+                draft_id = web_draft_id(identity, key)
+                drafts.create_once(identity, old, draft_id)
+                source = {"title": "Guiso", "steps": ["Corta la cebolla.", "Cuece la cebolla."]}
+                entry = f"/mi-receta/{draft_id}"
+                with patch("recipe_routes.fetch_web_recipe", return_value=source) as fetch, \
+                        patch("recipe_routes.jobs.submit", side_effect=lambda run: run()):
+                    self.assertEqual(self.client.get(entry).status_code, 200)
+                    self.client.get(entry)
+                    fetch.assert_called_once_with(url)
+                draft = drafts.get(identity, draft_id)
+                self.assertEqual(draft["title"], old["title"] if edited else source["title"])
+                self.assertEqual(draft["steps"], old["steps"] if edited else source["steps"])
+                self.assertEqual(bookmarks.get(identity, key)["title"], draft["title"])
+                self.assertEqual(draft["rows"][0]["amount"], "250 g")
 
     def test_import_reads_marked_ingredients_without_json_ld(self):
         source = read_recipe("""
