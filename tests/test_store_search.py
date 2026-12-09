@@ -27,9 +27,22 @@ class StoreSearchTests(unittest.TestCase):
         self.assertEqual(payload["search_depth"], "basic")
         self.assertFalse(payload["auto_parameters"])
         self.assertFalse(payload["include_answer"])
+        self.assertFalse(payload["include_images"])
         self.assertNotIn("api_key", payload)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["stock"], "Desconocido")
+
+    def test_recipe_search_includes_only_images_associated_with_each_result(self):
+        opener = Mock()
+        result_image = {"url": "https://example.com/recipe.jpg"}
+        opener.open.return_value = io.BytesIO(json.dumps({
+            "images": [{"url": "https://other.example.com/unrelated.jpg"}],
+            "results": [{"title": "Receta", "url": "https://example.com/recipe", "content": "Ingredientes",
+                         "images": [result_image]}],
+        }).encode())
+        results = TavilySearch("test", opener).search("bibimbap receta", commercial=False)
+        self.assertTrue(json.loads(opener.open.call_args.args[0].data)["include_images"])
+        self.assertEqual(results[0]["images"], [result_image])
 
     def test_provider_errors_hide_body_and_key(self):
         for code in (401, 429, 432, 500):

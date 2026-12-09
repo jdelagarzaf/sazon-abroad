@@ -30,6 +30,7 @@ NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?|[½¼¾])"
 AMOUNT = rf"{NUMBER}(?:\s*(?:[–-]|\b(?:a|o|to|or)\b)\s*{NUMBER})?"
 LINE = re.compile(rf"^({AMOUNT})(?:\s+([^\s]+))?\s+(.+)$", re.I)
 LINE_END = re.compile(rf"^(.+?)[\s,:]+({AMOUNT})\s*([^\s]+)$", re.I)
+NAMED_COUNT = re.compile(rf"^([^:]+):\s*({AMOUNT})$", re.I)
 INGREDIENT_UNITS = UNITS.keys() | {
     "diente", "dientes", "rodaja", "rodajas", "pizca", "pizcas", "manojo", "manojos",
     "lata", "latas", "hoja", "hojas", "grano", "granos", "rama", "ramas",
@@ -47,6 +48,9 @@ def split_line(line):
     line = re.sub(r"^(\d+(?:[.,]\d+)?)(?=(?:kg|g|ml|l)\s)", r"\1 ", line, flags=re.I)
     match = LINE.match(line)
     if not match:
+        named_count = NAMED_COUNT.fullmatch(line)
+        if named_count:
+            return {"name": named_count[1].strip(), "amount": named_count[2]}
         suffix = LINE_END.match(line)
         if suffix and normalize(suffix[3]) in INGREDIENT_UNITS:
             return {"name": suffix[1], "amount": f"{suffix[2]} {suffix[3]}"}

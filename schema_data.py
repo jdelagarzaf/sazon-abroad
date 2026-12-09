@@ -9,11 +9,17 @@ class StructuredData(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.documents = []
         self.language = ""
+        self.social_images = {}
         self.script = None
 
     def handle_starttag(self, tag, attrs):
         if tag == "html":
             self.language = dict(attrs).get("lang") or ""
+        if tag == "meta":
+            attrs = dict(attrs)
+            name = attrs.get("property") or attrs.get("name")
+            if name in {"og:image:secure_url", "og:image", "twitter:image"} and attrs.get("content"):
+                self.social_images.setdefault(name, attrs["content"])
         if tag == "script" and dict(attrs).get("type") == "application/ld+json":
             self.script = []
 

@@ -1,6 +1,6 @@
 # Sazón Abroad
 
-Buscador de ingredientes y recetas para cocinar platillos mexicanos en Italia. La app muestra nombres italianos, sustituciones para un uso concreto y advertencias cuando dos ingredientes cumplen funciones distintas.
+Buscador de ingredientes y recetas de cualquier cocina. La app ayuda a encontrar ingredientes en Italia, adaptar las cantidades y buscar los productos en tiendas.
 
 ## Ejecutar la aplicación
 
@@ -18,11 +18,11 @@ En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <htt
 
 La nueva pantalla **Adaptar con IA** permite preguntas libres e ingredientes fuera del catálogo, con México → Italia como configuración inicial y otros trayectos experimentales. Usa un modelo local a través de Ollama y distingue el nombre del original de una sustitución por uso. Las propuestas se muestran pendientes de verificación culinaria.
 
-Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental, las recetas existentes y la evaluación histórica siguen disponibles.
+Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental y la evaluación histórica siguen disponibles.
 
 ## Recetas propias y tiendas
 
-En **Recetas** puedes buscar por título, pegar una receta o crear un borrador de la versión elegida. Revisa cantidades, traduce ingredientes con IA local, elige sustituciones por uso y prepara una lista que agrupa cantidades compatibles. País, idiomas y ciudad son editables; Milán es el ejemplo inicial. Consulta [cómo usar las recetas propias](docs/recetas-libres.md).
+En **Recetas** puedes abrir las recetas web que guardaste en este navegador. Revisa cantidades, traduce ingredientes con IA local, elige sustituciones por uso y prepara una lista que agrupa cantidades compatibles. Puedes editar el país, los idiomas y la ciudad, que empieza en Milán. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
 
 La búsqueda web de comercios está preparada para **Tavily**, con caché y límites de uso. Para activarla solo hace falta añadir `TAVILY_API_KEY` a `.env` y reiniciar. La [guía de activación gratuita y opción para estudiantes](docs/comercios.md) explica cómo obtenerla. Los resultados son enlaces candidatos, con stock y envío por comprobar; todavía no hay una consulta real validada con una clave de este proyecto.
 
@@ -79,15 +79,11 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 | `tomatillo para salsa verde` | Sin sustituto registrado y una advertencia para no confundirlo con jitomate. |
 | `zzzz` | Mensaje de búsqueda sin resultados. |
 
-## Recetas mexicanas
+## Buscar y guardar recetas
 
-En **Inicio**, el buscador encuentra ingredientes y recetas precargadas por su título. Pulsa **Buscar recetas en internet** con la misma consulta para ver resultados de Tavily. La búsqueda web usa la misma `TAVILY_API_KEY`, caché de 24 horas y límite diario que la búsqueda de comercios. Consulta la [guía de configuración de Tavily](docs/comercios.md).
+El buscador de **Inicio** consulta tus recetas guardadas y el catálogo de ingredientes. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. Tavily usa la misma `TAVILY_API_KEY`, caché de 24 horas y límite diario que la búsqueda de comercios. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa **Guardar y adaptar** para importar ingredientes y cantidades al editor. Allí puedes ajustar cantidades, proponer sustitutos y añadir los productos al carrito para buscar tiendas. La preparación original sigue enlazada. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. La barra **Recetas guardadas** de Inicio reabre la copia editable o, para las recetas precargadas, la ficha de Sazón Abroad.
-
-En **Recetas** hay diez preparaciones, entre ellas quesadillas de quesillo, tostadas de tinga, esquites caldosos y sopa azteca. Puedes consultar la versión base o elegir alternativas para Italia. La lista de compras muestra el término italiano y la cantidad a usar. Los pasos se ajustan cuando eliges un sustituto.
-
-Cada receta de `data/recipes.json` referencia ingredientes y usos del catálogo. Para añadir una alternativa, registra la relación y su fuente en `data/annotations.json`, y especifica en la receta la cantidad y cualquier cambio de preparación. Los pasos usan texto original de Sazón Abroad y cada ficha enlaza sus referencias culinarias y el crédito de su imagen.
+En un resultado web, pulsa **Guardar y adaptar** para importar ingredientes y cantidades al editor. Allí puedes ajustar cantidades, proponer sustitutos y añadir los productos al carrito para buscar tiendas. La preparación original sigue enlazada. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Recetas** y de la barra **Recetas guardadas** de Inicio abren la copia editable.
 
 ## Fotos de los ingredientes
 

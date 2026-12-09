@@ -159,9 +159,11 @@ class CartTests(unittest.TestCase):
         self.assertIn('0 de 2 con precio', reassigned)
 
     def test_existing_cart_can_apply_a_culinary_option_and_find_a_specialty_listing(self):
-        response = self.client.post('/mi-receta/importar', data={'csrf': self.csrf, 'recipe': 'chilaquiles_verdes'})
-        recipe = DraftStore(self.path).get(self.owner, response.location.rsplit('/', 1)[-1])
-        tomato = next(row for row in recipe['rows'] if row['name'] == 'Tomatillo')
+        draft = extract_recipe('Chilaquiles verdes\nIngredientes\n600 g de Tomatillo')
+        draft.update(source_recipe='chilaquiles_verdes', status='ready')
+        tomato = draft['rows'][0]
+        tomato.update(imported=True, local_name='tomatillo', use=draft['title'])
+        recipe = DraftStore(self.path).create(self.owner, draft)
         self.add(recipe, tomato['id'])
         cart = self.carts.current(self.owner)
         self.assertIn('Usar Tomatillos interi in scatola en el carrito', self.client.get('/mi-carrito').get_data(as_text=True))

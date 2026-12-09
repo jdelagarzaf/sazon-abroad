@@ -57,14 +57,18 @@
 </div>
 {% endmacro %}
 
-{% macro web_recipe_search_button(classes) %}
-<button type="submit" name="web" value="1" formaction="{{ url_for('find', _anchor='recetas-web') }}"
-        class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-semibold {{ classes }}">
-  <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-    <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/>
-  </svg>
-  Buscar recetas en internet
-</button>
+{% macro compact_search_form(query='', label='Busca un ingrediente o receta', placeholder='Ingrediente o receta') %}
+<form action="{{ url_for('find') }}" method="get" role="search" class="flex items-stretch gap-2">
+  <label class="sr-only" for="site-search">{{ label }}</label>
+  <div class="find-search-field flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-brand">
+    <svg aria-hidden="true" class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+      <path d="m20 20-4.5-4.5m2-4a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z"/>
+    </svg>
+    <input id="site-search" class="min-w-0 flex-1 bg-transparent py-3 text-ink placeholder:text-muted focus-visible:outline-none"
+           type="search" name="q" value="{{ query }}" maxlength="160" required placeholder="{{ placeholder }}">
+  </div>
+  <button class="button rounded-xl" type="submit">Buscar</button>
+</form>
 {% endmacro %}
 
 {% macro search_form() %}
@@ -83,7 +87,6 @@
       </svg>
     </button>
   </div>
-  {{ web_recipe_search_button('mt-1 px-2 text-white underline underline-offset-3 hover:bg-white/15') }}
 </form>
 {% endmacro %}
 
@@ -91,6 +94,7 @@
 {% set quick_searches = [
   ('Tomate', 'Jitomate', 'M12 9c-4-4-9-1-9 4 0 4 4 7 9 7s9-3 9-7c0-5-5-8-9-4Zm0 0c0-2 1-4 3-5m-3 5L7 6m5 3 5-3'),
   ('Chilaquiles', 'Chilaquiles', 'M3 11h18a9 9 0 0 1-18 0Zm6 8h6M8 7l2-3m2 3 2-3m2 3 2-3'),
+  ('Bibimbap', 'Bibimbap', 'M3 11h18a9 9 0 0 1-18 0Zm6 8h6m-5-8 9-7m-6 7 9-5'),
   ('Chile poblano', 'Chile poblano', 'M17 7c3 0 4 3 2 6-3 5-9 7-16 7 4-2 6-4 8-8 2-4 3-5 6-5Zm0 0c0-2 1-3 3-4'),
   ('Masa harina', 'Masa harina', 'M9 13c-1-3 1-7 5-10 2-1 4 1 3 3-1 4-3 7-6 9m-6 5c0-5 2-8 5-9 0 3-1 6-5 9Zm0 0c6 0 10-3 11-7-4 0-8 3-11 7Zm7-12 3 2m-1-5 3 2'),
 ] %}

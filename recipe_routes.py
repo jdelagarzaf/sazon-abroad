@@ -14,7 +14,6 @@ from adaptation import AdaptationRequest
 from ingredient_views import get_catalog
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks
-from recipe_plans import load_recipes, make_plan, resolve_ingredients
 from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, apply_catalog_option, catalog_recommendations,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
 from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search
@@ -24,10 +23,16 @@ from retailers import (DEFAULT_PREFERENCES, SPECIALTY_PRODUCTS, commercial_resul
 from search import normalize
 from shopping_plan import product_key, purchase_plan
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
-from web_recipe import MAX_WEB_ROWS, fetch_web_recipe
+from web_recipe import MAX_WEB_ROWS, WebRecipeError, fetch_web_recipe
 
 workspace = Blueprint("workspace", __name__)
 jobs = LocalJobs()
+WEB_IMPORT_ERRORS = {
+    "unavailable": "El sitio de origen no respondió.",
+    "blocked": "El sitio de origen restringe el acceso a la página.",
+    "ingredients": "La página no contiene una lista de ingredientes que se pueda leer.",
+    "format": "La lista de ingredientes tiene un formato que el editor no pudo procesar.",
+}
 
 
 def session_key():
@@ -182,47 +187,24 @@ def search_help():
     return render_template("store_help.html")
 
 
-@workspace.post("/mi-receta/importar")
-def import_recipe():
-    check_csrf()
-    recipe = next((item for item in load_recipes() if item["id"] == request.form.get("recipe")), None)
-    if not recipe:
-        abort(404)
-    catalog, index = get_catalog()
-    rows = resolve_ingredients(recipe, catalog, index)
-    selection = {row["id"]: request.form.get(f"choice_{row['id']}") for row in rows}
-    shopping, steps = make_plan(recipe, rows, selection)
-    draft = extract_recipe("Ingredientes\n" + "\n".join(item["original"] for item in shopping))
-    draft.update(title=recipe["title"], steps=steps, source_recipe=recipe["id"], status="ready")
-    for row, item in zip(draft["rows"], shopping):
-        row.update(amount=item["amount"], local_name=item["italian"] or "", imported=True, use=recipe["title"][:160])
-        if item["substitute"]:
-            row["name"] = item["italian"]
-            original = next(r for r in rows if r["name"] == item["original"])
-            row["import_origin"] = {"name": item["original"], "amount": original["amount"]}
-            row["import_note"] = f"Sustituye {item['original']} ({original['amount']}); cantidad documentada para esta versión."
-            relation = original["choices"][selection[original["id"]]]
-            row["import_adjustment"] = relation.get("adaptation", "")
-            row["import_limitation"] = relation.get("limitations", "")
-    draft = store().create(owner(), draft)
-    return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
-
-
 def web_draft_id(identity, recipe_key):
     return sha256(f"web-recipe:{identity}:{recipe_key}".encode()).hexdigest()[:32]
 
 
-def save_web_draft(database, identity, recipe, raw, title, *, language="", servings=""):
+def save_web_draft(database, identity, recipe, raw, title, *, language="", servings="", cuisine=""):
     draft = extract_recipe(raw, max_rows=MAX_WEB_ROWS)
     draft["title"] = bounded(title or draft["title"], 120, "título", True)
     draft["source_web"] = {key: recipe[key] for key in ("url", "domain")}
     draft["source_yield"] = servings
+    draft["source_cuisine"] = cuisine
     if language:
         draft["context"]["source_language"] = language
     context = draft["context"]
+    if cuisine and not normalize(cuisine).startswith("mexican"):
+        context["origin_country"] = "Sin especificar"
     _, index = get_catalog()
     for row in draft["rows"]:
-        row["use"] = draft["title"]
+        row["use"] = (f'{draft["title"]} · {cuisine}' if cuisine else draft["title"])[:160]
         if context["source_language"] == context["target_language"] and len(row["name"]) <= 120:
             row["local_name"] = row["name"]
         elif context["source_language"] == "es":
@@ -242,10 +224,15 @@ def import_web_bookmark(recipe, identity):
     try:
         source = fetch_web_recipe(recipe["url"])
         raw = "Ingredientes\n" + "\n".join(source["ingredients"])
+        bookmark_store().update_preview(identity, recipe["key"], title=source["title"],
+                                        photo_url=source.get("photo_url"), cuisine=source.get("cuisine"))
         return save_web_draft(database, identity, recipe, raw, source["title"] or recipe["title"][:120],
-                              language=source["language"], servings=source["yield"])
+                              language=source["language"], servings=source["yield"], cuisine=source.get("cuisine", ""))
+    except WebRecipeError as error:
+        reason = error.reason
     except ValueError:
-        return redirect(url_for("workspace.web_bookmark", recipe_key=recipe["key"], manual=1), code=303)
+        reason = "format"
+    return redirect(url_for("workspace.web_bookmark", recipe_key=recipe["key"], manual=1, reason=reason), code=303)
 
 
 @workspace.route("/mi-receta/web/<recipe_key>", methods=["GET", "POST"])
@@ -260,6 +247,8 @@ def web_bookmark(recipe_key):
     draft_id = web_draft_id(identity, recipe_key)
     if database.get(identity, draft_id):
         return redirect(url_for("workspace.edit", draft_id=draft_id), code=303 if request.method == "POST" else 302)
+    if request.method == "GET" and request.args.get("manual") != "1":
+        return import_web_bookmark(recipe, identity)
     raw, error = "", None
     if request.method == "POST":
         if request.form.get("action") == "import":
@@ -269,8 +258,12 @@ def web_bookmark(recipe_key):
             return save_web_draft(database, identity, recipe, raw, request.form.get("title", recipe["title"][:120]))
         except ValueError as exc:
             error = str(exc)
+    failure = None
+    if request.args.get("manual") == "1":
+        failure = WEB_IMPORT_ERRORS.get(request.args.get("reason"), WEB_IMPORT_ERRORS["ingredients"])
+    alternate_query = recipe["title"].split(":", 1)[0].split(" | ", 1)[0][:160]
     return render_template("recipe_new.html", raw=raw, error=error, web_recipe=recipe,
-                           import_failed=request.args.get("manual") == "1"), 400 if error else 200
+                           import_failure=failure, alternate_query=alternate_query), 400 if error else 200
 
 
 @workspace.route("/mi-receta/<draft_id>", methods=["GET", "POST"])

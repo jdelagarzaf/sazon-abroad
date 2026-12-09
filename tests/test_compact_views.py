@@ -6,7 +6,6 @@ from unittest.mock import Mock, patch
 
 from app import app
 from ingredient_views import get_catalog, group_relation_cards
-from recipe_plans import load_recipes
 
 
 class DisclosureText(HTMLParser):
@@ -45,6 +44,7 @@ class CompactViewTests(unittest.TestCase):
 
     def setUp(self):
         self.client = app.test_client()
+        self.enterContext(patch("app.search_web_recipes", return_value=[]))
 
     def test_search_keeps_full_adjustments_visible_and_reason_collapsed(self):
         page = self.client.get("/busqueda", query_string={"q": "quesillo para quesadillas"})
@@ -90,18 +90,6 @@ class CompactViewTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
         self.assertEqual(html.count(f'>{poblano[0]["target_name_it"]}</h3>'), 1)
-
-    def test_selected_recipe_keeps_adjustments_outside_its_disclosure(self):
-        recipe = next(recipe for recipe in load_recipes() if any(
-            row["id"] == "queso_oaxaca" and any(choice["to"] == "mozzarella" for choice in row.get("alternatives", []))
-            for row in recipe["ingredients"]
-        ))
-        page = self.client.get("/recetas", query_string={"recipe": recipe["id"], "choice_queso_oaxaca": "mozzarella"})
-        self.assertEqual(page.status_code, 200)
-        text = DisclosureText(page.get_data(as_text=True))
-        self.assertTrue(text.contains(self.mozzarella["adaptation"], visible=True))
-        self.assertTrue(text.contains(self.mozzarella["limitations"], visible=True))
-        self.assertTrue(text.contains(self.mozzarella["reason"], visible=False))
 
     def test_ai_view_keeps_cautions_visible_and_collapses_explanations(self):
         result = {

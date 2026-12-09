@@ -337,8 +337,9 @@ class AdaptationRouteTests(unittest.TestCase):
         with patch("app.OllamaClient") as client:
             self.assertEqual(self.browser.get("/adaptar?q=hojas+de+curry").status_code, 200)
             client.assert_not_called()
-        for path in ["/", "/busqueda?q=jitomate", "/catalogo", "/recetas", "/evaluacion"]:
-            self.assertEqual(self.browser.get(path).status_code, 200)
+        with patch("app.search_web_recipes", return_value=[]):
+            for path in ["/", "/busqueda?q=jitomate", "/catalogo", "/recetas", "/evaluacion"]:
+                self.assertEqual(self.browser.get(path).status_code, 200)
 
     def test_generation_shows_unverified_result_and_escapes_model_text(self):
         response = {"result": {**proposal(), "summary": "<script>alert(1)</script>"},

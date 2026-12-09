@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from app import app
+from app import app, recipe_image_signature
 from recipe_discovery import RecipeBookmarks, web_recipe_key
 from recipe_workspace import DraftStore
 from store_search import StoreSearchError, StoreSearchService
@@ -25,43 +25,53 @@ class RecipeDiscoveryTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             return session["recipe_csrf"]
 
-    def test_local_search_and_bookmarks(self):
-        home = self.client.get("/").get_data(as_text=True)
-        self.assertIn("Recetas guardadas", home)
-        self.assertNotIn("Guacamole con jitomate", home)
-        with patch("app.search_web_recipes") as web_search:
-            page = self.client.get("/busqueda?q=jitomate").get_data(as_text=True)
-            self.assertIn("Guacamole con jitomate", page)
-            self.assertIn("Ingredientes para", page)
-            partial = self.client.get("/busqueda?q=Receta+de+quesadilla").get_data(as_text=True)
-            self.assertIn("Quesadillas de quesillo", partial)
-            web_search.assert_not_called()
-        save = self.client.post("/recetas/guardadas", data={
-            "csrf": self.csrf(), "action": "save", "key": "local:guacamole",
-            "return_to": "/busqueda?q=jitomate",
+    def test_library_and_search_prioritize_saved_web_recipes(self):
+        url = "https://example.com/recetas/bibimbap"
+        key = web_recipe_key(url)
+        with self.client.session_transaction() as session:
+            session["recipe_owner"] = "bookmark-owner"
+        store = RecipeBookmarks(app.config["RECIPE_DB"])
+        store.save("bookmark-owner", "local:guacamole", None)
+        store.save("bookmark-owner", key, {
+            "key": key, "title": "Bibimbap", "url": url, "domain": "example.com", "cuisine": "Coreana",
         })
-        self.assertEqual(save.status_code, 303)
-        self.assertIn("/busqueda?q=jitomate", save.location)
-        self.assertIn("Expires=", save.headers["Set-Cookie"])
-        self.assertIn("Guacamole con jitomate", self.client.get("/").get_data(as_text=True))
-        recipe = self.client.get("/recetas?recipe=guacamole").get_data(as_text=True)
-        self.assertIn("Quitar de guardadas", recipe)
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("Guacamole con jitomate", home)
+        self.assertIn("Bibimbap", home)
+        library = self.client.get("/recetas?recipe=guacamole").get_data(as_text=True)
+        self.assertIn(f'/mi-receta/web/{key}', library)
+        self.assertIn("Bibimbap", library)
+        self.assertNotIn("Guacamole con jitomate", library)
+        with patch("app.search_web_recipes") as web_search:
+            page = self.client.get("/busqueda?q=receta+coreana+bibimb%C3%A1p").get_data(as_text=True)
+            self.assertIn("En tus recetas guardadas", page)
+            self.assertIn(f'/mi-receta/web/{key}', page)
+            web_search.assert_not_called()
+        removed = self.client.post("/recetas/guardadas", data={
+            "csrf": self.csrf(), "action": "remove", "key": key, "return_to": "/recetas?",
+        })
+        self.assertEqual(removed.location, "/recetas")
+        self.assertIn("Todavía no tienes recetas guardadas", self.client.get(removed.location).get_data(as_text=True))
 
     def test_web_results_are_cached_and_bookmarks_survive_provider_failure(self):
         url = "https://example.com/recetas/mole"
         title = "Mole poblano paso a paso"
+        search_photo = "https://example.com/photos/mole-thumb.jpg"
+        source_photo = "https://example.com/photos/mole-original.jpg"
         hits = [
-            {"url": url, "domain": "example.com", "title": title, "snippet": "Ingredientes y preparación."},
+            {"url": url, "domain": "example.com", "title": title, "snippet": "Ingredientes y preparación.",
+             "images": [{"url": "https://example.com/logo.jpg"}, {"url": search_photo}]},
             {"url": url + "?utm_source=test", "domain": "example.com", "title": title, "snippet": "Duplicado"},
             {"url": "javascript:alert(1)", "domain": "example.com", "title": "Enlace inválido", "snippet": ""},
         ]
         with patch.dict("os.environ", {"TAVILY_API_KEY": "fixture-key", "SAZON_SEARCH_DAILY_LIMIT": "1"}), \
                 patch("store_search.TavilySearch.search", return_value=hits) as provider:
-            first = self.client.get("/busqueda?q=mole+poblano&web=1").get_data(as_text=True)
+            first = self.client.get("/busqueda?q=mole+poblano").get_data(as_text=True)
             self.assertIn(title, first)
+            self.assertIn(f'src="{search_photo}"', first)
             self.assertNotIn("Duplicado", first)
             self.assertNotIn("Enlace inválido", first)
-            self.client.get("/busqueda?q=Mole+poblano&web=1")
+            self.client.get("/busqueda?q=Mole+poblano")
             provider.assert_called_once_with("mole poblano ingredientes preparación receta", commercial=False)
             with self.assertRaises(StoreSearchError):
                 StoreSearchService(self.search_db).search("mozzarella", "Milano", "Italia", provider=Mock())
@@ -74,11 +84,13 @@ class RecipeDiscoveryTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         document = read_recipe('''<html lang="es-MX"><script type="application/ld+json">
             {"@graph": [{"@type": "Recipe", "name": "Mole poblano paso a paso",
+             "image": {"@type": "ImageObject", "contentUrl": "/photos/mole-original.jpg"},
              "recipeYield": ["4", "4 raciones"], "recipeIngredient": ["200 g de jitomate", "2 o 3 dientes de ajo", "Cebolla, 75 g"]}]}
-            </script></html>''')
+            </script></html>''', url)
         with patch("recipe_routes.fetch_web_recipe", return_value=document) as fetch:
             recipe = self.client.post("/recetas/guardadas", data=form)
             self.assertEqual(recipe.status_code, 303)
+            self.assertIn("Expires=", recipe.headers["Set-Cookie"])
             page = self.client.get(recipe.location).get_data(as_text=True)
             self.assertIn("200 g", page)
             self.assertIn("2 o 3 dientes", page)
@@ -99,7 +111,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             fetch.assert_called_once_with(url)
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
             home = self.client.get("/").get_data(as_text=True)
-            self.assertIn(f'href="{url}"', home)
+            self.assertIn(f'src="{source_photo}"', home)
             self.assertIn(f'/mi-receta/web/{form["key"]}', home)
             self.assertEqual(self.client.get(f'/mi-receta/web/{form["key"]}').location, recipe.location)
             self.assertEqual(app.test_client().get(recipe.location).status_code, 404)
@@ -116,14 +128,57 @@ class RecipeDiscoveryTests(unittest.TestCase):
             "key": key, "title": "Tacos de cebolla", "url": url, "domain": "example.com",
         })
         entry = f"/mi-receta/web/{key}"
-        self.assertIn("Importar ingredientes del sitio", self.client.get(entry).get_data(as_text=True))
-        with patch("recipe_routes.fetch_web_recipe", side_effect=WebRecipeError("Sitio sin ingredientes")):
+        with patch("recipe_routes.fetch_web_recipe", side_effect=WebRecipeError("Sitio inaccesible", "unavailable")) as fetch:
+            response = self.client.get(entry, follow_redirects=True)
+            fetch.assert_called_once_with(url)
+            page = response.get_data(as_text=True)
+            self.assertIn("El sitio de origen no respondió", page)
+            self.assertIn("Buscar otra versión", page)
             data = {"action": "import", "csrf": self.csrf()}
             response = self.client.post(entry, data=data, follow_redirects=True)
         self.assertIn("La receta se guardó", response.get_data(as_text=True))
         saved = self.client.post(entry, data={"csrf": self.csrf(), "raw": "300 g de cebolla"}, follow_redirects=True)
         self.assertIn("300 g", saved.get_data(as_text=True))
         self.assertIn("Tacos de cebolla", saved.get_data(as_text=True))
+
+    def test_existing_bookmark_imports_ingredients_from_visible_html(self):
+        url = "https://example.com/recetas/guiso"
+        key = web_recipe_key(url)
+        identity = "visible-recipe-owner"
+        with self.client.session_transaction() as session:
+            session["recipe_owner"] = identity
+        RecipeBookmarks(app.config["RECIPE_DB"]).save(identity, key, {
+            "key": key, "title": "Guiso de prueba", "url": url, "domain": "example.com",
+        })
+        html = """
+            <h2><a href="#">Ingredientes</a></h2><ul><li><a href="/quesos">Quesos</a></li></ul>
+            <article>
+              <h2>Ingredientes (para 2 personas):</h2>
+              <p>Salsa:<br>200 g de <strong>jitomate</strong><br>Sal al gusto</p>
+              <p><strong>Para servir</strong></p>
+              <ul><li>Huevos: 2</li><li>Cebolla: 75 g</li></ul>
+              <h2>Cómo preparlo:</h2>
+              <p>1. Mezcla todos los ingredientes en una olla y cocina a fuego lento.</p>
+            </article>
+        """
+        with patch("web_recipe.fetch_html", return_value=html):
+            page = self.client.get(f"/mi-receta/web/{key}", follow_redirects=True)
+        self.assertIn('id="ingredients-heading"', page.get_data(as_text=True))
+        draft_id = page.request.path.rsplit("/", 1)[-1]
+        draft = DraftStore(app.config["RECIPE_DB"]).get(identity, draft_id)
+        self.assertEqual(draft["source_yield"], "2 personas")
+        self.assertEqual([(row["name"], row["amount"]) for row in draft["rows"]],
+                         [("jitomate", "200 g"), ("Sal", "al gusto"), ("Huevos", "2"), ("Cebolla", "75 g")])
+
+    def test_import_reads_marked_ingredients_without_json_ld(self):
+        source = read_recipe("""
+            <html lang="it"><article>
+              <ul><li itemprop="recipeIngredient"><span>200 g</span> di pasta</li>
+                  <li itemprop="recipeIngredient">2 spicchi d'aglio</li></ul>
+            </article></html>
+        """)
+        self.assertEqual(source["language"], "it")
+        self.assertEqual(source["ingredients"], ["200 g di pasta", "2 spicchi d'aglio"])
 
     def test_imported_recipe_can_use_a_substitute_with_its_own_amount(self):
         url = "https://example.com/recetas/salsa"
@@ -136,7 +191,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             "key": key, "title": "Salsa", "url": url, "domain": "example.com",
         })
         entry = f"/mi-receta/web/{key}"
-        self.client.get(entry)
+        self.client.get(entry + "?manual=1")
         csrf = self.csrf()
         recipe = self.client.post(entry, data={"csrf": csrf, "raw": "30 g de chile guajillo"})
         draft_id = recipe.location.rsplit("/", 1)[-1]
@@ -167,11 +222,21 @@ class RecipeDiscoveryTests(unittest.TestCase):
 
     def test_web_failure_keeps_local_results_available(self):
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
-            page = self.client.get("/busqueda?q=jitomate&web=1").get_data(as_text=True)
+            page = self.client.get("/busqueda?q=jitomate").get_data(as_text=True)
         self.assertIn("Tavily no está disponible.", page)
-        self.assertIn("Guacamole con jitomate", page)
+        self.assertNotIn("Guacamole con jitomate", page)
         self.assertIn("Ingredientes para", page)
         self.assertIn("Buscar recetas en Google", page)
+
+    def test_thumbnail_uses_signed_recipe_url_and_original_image(self):
+        url = "https://example.com/recetas/mole"
+        token = recipe_image_signature().dumps(url)
+        html = '<meta property="og:image" content="/images/mole.jpg">'
+        with patch("web_recipe.fetch_html", return_value=html) as fetch:
+            self.assertEqual(self.client.get("/recetas/foto/tampered").status_code, 404)
+            photo = self.client.get(f"/recetas/foto/{token}")
+            self.assertEqual(photo.location, "https://example.com/images/mole.jpg")
+            fetch.assert_called_once_with(url, timeout=4)
 
     def test_import_only_resolves_public_network_addresses(self):
         private = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))

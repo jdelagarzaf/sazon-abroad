@@ -136,13 +136,16 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(current["rows"][0]["amount"], "200 g")
         self.assertEqual(current["error"], "Inicia Ollama.")
 
-    def test_import_selected_recipe_keeps_documented_adjustments(self):
-        response = self.client.post("/mi-receta/importar", data={"csrf": self.csrf, "recipe": "quesadillas_quesillo", "choice_queso_oaxaca": "mozzarella"})
-        self.assertEqual(response.status_code, 303)
-        page = self.client.get(response.location)
+    def test_legacy_draft_keeps_documented_adjustments(self):
+        draft = self.create()
+        draft["source_recipe"] = "quesadillas_quesillo"
+        draft["rows"][0].update(name="Mozzarella", local_name="mozzarella",
+                                import_adjustment="Escúrrela antes de cocinar.")
+        DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
+        page = self.client.get(self.url)
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"mozzarella", page.data.lower())
-        self.assertIn("escúrrela".encode(), page.data)
+        self.assertIn("Escúrrela".encode(), page.data)
 
     def test_missing_key_is_actionable_and_no_fake_coverage(self):
         draft = self.create()
@@ -208,10 +211,9 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertIn("interrumpió", self.get()["error"])
         self.assertEqual(self.get()["rows"][0]["amount"], "200 g")
 
-    def test_title_search_and_delete(self):
+    def test_bookmark_library_uses_unified_search_and_drafts_can_be_deleted(self):
         response = self.client.get("/recetas?q=quesadillas")
-        self.assertIn(b"Quesadillas", response.data)
-        self.assertNotIn(b"option value=\"guacamole", response.data)
+        self.assertEqual(response.location, "/busqueda?q=quesadillas")
         self.create()
         response = self.client.post(self.url + "/borrar", data={"csrf": self.csrf})
         self.assertEqual(response.status_code, 303)

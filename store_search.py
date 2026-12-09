@@ -63,7 +63,7 @@ class TavilySearch:
         max_results = 16 if domains else 8
         payload = {"query": query, "topic": "general", "search_depth": "basic", "max_results": max_results,
                    "auto_parameters": False, "include_answer": False, "include_raw_content": False,
-                   "include_images": False}
+                   "include_images": not commercial}
         if domains:
             payload.update(include_domains=list(domains), include_domains_mode="restrict")
         elif commercial:
@@ -99,6 +99,8 @@ class TavilySearch:
                 if commercial:
                     hit.update(evidence="Enlace candidato del buscador; producto por comprobar",
                                stock="Desconocido", location="Sucursal o envío por comprobar")
+                elif isinstance(row.get("images"), list):
+                    hit["images"] = row["images"][:8]
                 results.append(hit)
             return results
         except HTTPError as error:

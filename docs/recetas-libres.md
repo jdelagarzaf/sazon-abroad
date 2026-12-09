@@ -1,10 +1,10 @@
 # Recetas propias y lista adaptada
 
-La fase 3 añade `/mi-receta/nueva`, un espacio editable independiente del catálogo. Las diez recetas originales mantienen cantidades, opciones y pasos documentados. **Recetas** permite buscar por título e importar la versión elegida al nuevo espacio, incluyendo los ajustes esenciales de las sustituciones seleccionadas.
+**Recetas** es tu colección de recetas web guardadas. Abre una tarjeta para volver a editar sus ingredientes y cantidades o utiliza el buscador para encontrar otro plato.
 
 ## Recorrido de demostración
 
-1. Abre **Recetas → Pegar mi receta** y pega:
+1. Busca un plato, por ejemplo «ensalada de pepino», y pulsa **Guardar y adaptar**. Si la página no permite importar sus ingredientes, puedes pegarlos. Usa este formato:
 
 ```text
 Ensalada de pepino
@@ -29,7 +29,7 @@ No hace falta dar de alta pepino, yogur o eneldo en `catalog.json`. Los término
 
 La extracción al pegar una receta es determinista y editable. Usa **una línea por ingrediente** y los títulos **Ingredientes** y **Preparación/Instrucciones/Pasos/Elaboración**. Separa manualmente los ingredientes si vienen en un solo párrafo. La IA local se usa para traducir y proponer adaptaciones culinarias.
 
-Desde un resultado web en Inicio, **Guardar y adaptar** lee los ingredientes y el rendimiento de las páginas que publican datos Recipe en JSON-LD. El editor admite hasta 64 ingredientes por receta web y enlaza la preparación original. Si la importación falla o abres un enlace guardado antes de esta función, puedes importar los ingredientes desde su página de guardado o pegarlos allí. Volver a guardar la misma receta reabre el borrador y conserva tus cambios. [Formato Recipe de Schema.org](https://schema.org/Recipe)
+**Guardar y adaptar** lee los ingredientes, el rendimiento, la cocina y la foto de las páginas que los publican como datos Recipe en JSON-LD. También lee ingredientes marcados en HTML y listas reconocibles bajo el encabezado de ingredientes. Al abrir un enlace guardado antes de la importación, la app intenta importarlo en ese momento. El editor admite hasta 64 ingredientes por receta web y enlaza la preparación original. Si la importación falla, puedes reintentar, buscar otra versión o pegar los ingredientes. Volver a guardar la misma receta reabre el borrador y conserva tus cambios. [Formato Recipe de Schema.org](https://schema.org/Recipe)
 
 El borrador conserva el texto pegado. Se reconocen cantidades iniciales, fracciones simples y mixtas y los calificadores explícitos «al gusto» y «cantidad necesaria». Las líneas ambiguas se conservan como texto editable. No se adivinan porciones, densidad, pesos por pieza ni cantidades ausentes. Límites: 6000 caracteres y 16 ingredientes; pasos editables hasta 6000 caracteres.
 
@@ -37,7 +37,7 @@ La consolidación suma fracciones exactas cuando producto, presentación y unida
 
 ## Pasos y sustituciones
 
-Al importar una receta del repositorio se conservan los pasos de la versión elegida, sus cantidades comprobadas y sus ajustes. En recetas propias, los pasos mantienen el texto introducido. La tabla única muestra producto elegido, cantidad y original; el icono **?** conserva los ajustes y limitaciones esenciales. La consolidación interna sigue sumando cantidades compatibles para distribuir la compra entre tiendas. No se declara una reescritura de técnicas validada: el usuario debe aplicar las correspondencias al cocinar. No se modifica silenciosamente una instrucción por una coincidencia parcial de palabras.
+La preparación de una receta web se consulta en el sitio original. Los pasos que decidas pegar o añadir quedan en tu copia editable. La tabla muestra el producto elegido, la cantidad y el ingrediente original. El icono **?** conserva los ajustes y limitaciones de cada propuesta. El carrito suma cantidades compatibles al distribuir la compra entre tiendas.
 
 Cambiar país, idiomas, restricciones, nombre, uso o presentación invalida las propuestas afectadas y la búsqueda de comercios. Editar solo una cantidad conserva las opciones. Cambiar solo la ciudad conserva las traducciones y descarta las búsquedas anteriores. La selección de un sustituto es independiente del término local del original. Al regenerar, se actualiza la selección principal; solo se conserva una cantidad de sustituto ya introducida si sigue siendo exactamente el mismo producto.
 

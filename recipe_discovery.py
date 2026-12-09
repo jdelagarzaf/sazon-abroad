@@ -1,4 +1,4 @@
-"""Local recipe matching, web results, and browser-scoped bookmarks."""
+"""Web recipe search and browser-scoped recipe bookmarks."""
 
 from contextlib import closing
 from hashlib import sha256
@@ -9,22 +9,19 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from search import document_tokens, normalize
 from store_search import TavilySearch, WebSearchCache, public_url
+from web_recipe import recipe_image
 
 
-def local_recipe_matches(recipes, query):
-    terms = document_tokens(normalize(query)) - {"receta", "recetas"}
+def saved_recipe_matches(recipes, query):
+    terms = document_tokens(normalize(query)) - {"receta", "recetas", "recipe", "recipes"}
     if not terms:
         return []
     matches = []
     for recipe in recipes:
-        words = document_tokens(normalize(recipe["title"]))
+        words = document_tokens(normalize(f'{recipe["title"]} {recipe.get("cuisine", "")}'))
         if all(term in words or (len(term) >= 3 and any(word.startswith(term) for word in words)) for term in terms):
             matches.append(recipe)
     return matches
-
-
-def local_recipe_card(recipe):
-    return {**recipe, "key": f'local:{recipe["id"]}'}
 
 
 def web_recipe_key(url):
@@ -39,7 +36,7 @@ def search_web_recipes(query, path=None):
     query = " ".join(query.split())
     provider_query = f"{query} ingredientes preparación receta"
     response = WebSearchCache(path).cached_search(
-        "tavily-recipe-v1:" + query.casefold(), provider_query, TavilySearch(), commercial=False,
+        "tavily-recipe-v2:" + query.casefold(), provider_query, TavilySearch(), commercial=False,
     )
     results = {}
     for hit in response["results"]:
@@ -51,6 +48,7 @@ def search_web_recipes(query, path=None):
         results.setdefault(key, {
             "key": key, "url": url, "domain": hit["domain"], "title": title or hit["domain"],
             "description": " ".join(hit["snippet"].split())[:360],
+            "photo_url": recipe_image(hit.get("images")),
         })
     return list(results.values())
 
@@ -70,7 +68,8 @@ class RecipeBookmarks:
     def list(self, owner):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
             rows = db.execute(
-                "SELECT key, data FROM recipe_bookmarks WHERE owner=? ORDER BY rowid DESC", (owner,),
+                "SELECT key, data FROM recipe_bookmarks WHERE owner=? AND key LIKE 'web:%' ORDER BY rowid DESC",
+                (owner,),
             ).fetchall()
         return {key: json.loads(data) for key, data in rows}
 
@@ -79,10 +78,20 @@ class RecipeBookmarks:
             row = db.execute("SELECT data FROM recipe_bookmarks WHERE owner=? AND key=?", (owner, key)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def save(self, owner, key, web_recipe=None):
+    def save(self, owner, key, web_recipe):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             db.execute("INSERT OR IGNORE INTO recipe_bookmarks VALUES (?, ?, ?)",
                        (owner, key, json.dumps(web_recipe, ensure_ascii=False)))
+
+    def update_preview(self, owner, key, **preview):
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT data FROM recipe_bookmarks WHERE owner=? AND key=?", (owner, key)).fetchone()
+            if row:
+                data = json.loads(row[0])
+                data.update({field: value for field, value in preview.items() if value})
+                db.execute("UPDATE recipe_bookmarks SET data=? WHERE owner=? AND key=?",
+                           (json.dumps(data, ensure_ascii=False), owner, key))
 
     def remove(self, owner, key):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:

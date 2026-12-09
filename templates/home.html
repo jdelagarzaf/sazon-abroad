@@ -6,7 +6,7 @@
   {{ search_hero_media() }}
   <div class="search-hero-content w-full space-y-5">
     <h1>Cocina como en casa</h1>
-    <p class="max-w-xl text-lg">Encuentra ingredientes y sustitutos en Italia, o busca recetas para tu próximo platillo.</p>
+    <p class="max-w-xl text-lg">Encuentra ingredientes en Italia y guarda recetas de cualquier cocina.</p>
     {{ search_form() }}
     {{ search_examples() }}
   </div>
@@ -14,7 +14,7 @@
 <section aria-label="Qué puedes encontrar" class="mt-8 grid gap-3 sm:grid-cols-3">
   {% set features = [
     ('Equivalencias', 'Encuentra nombres italianos y sustitutos para ingredientes mexicanos.', 'equivalencias', 'M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4'),
-    ('Recetas', 'Prepara platillos mexicanos con ingredientes que puedes conseguir en Italia.', 'recetas', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
+    ('Recetas', 'Guarda tus platos favoritos y adapta sus ingredientes a lo que encuentres cerca.', 'recetas', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
     ('Supermercados', 'Consulta qué ingredientes buscar en los supermercados italianos.', 'supermercados', 'M2 3h3l3 12h11l3-8H6m4 12h.01m7 0h.01M9 19a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm7 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z'),
   ] %}
   {% for title, description, kind, icon in features %}
@@ -30,7 +30,10 @@
   {% endfor %}
 </section>
 <section id="recetas-guardadas" class="mt-10 space-y-4" aria-labelledby="home-recipes-heading">
-  <h2 id="home-recipes-heading">Recetas guardadas</h2>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="home-recipes-heading">Recetas guardadas</h2>
+    {% if recipes %}<a class="text-link" href="{{ url_for('recipes_page') }}">Ver todas</a>{% endif %}
+  </div>
   {% if recipes %}
     <div class="relative">
       <ul id="home-recipes" class="recipe-strip" aria-labelledby="home-recipes-heading" tabindex="0">
@@ -52,8 +55,8 @@
     <script src="{{ url_for('static', filename='recipe-strip.js') }}" defer></script>
   {% else %}
     <div class="notice flex flex-wrap items-center justify-between gap-3">
-      <p>Guarda una receta de la app o de internet para tenerla a mano aquí.</p>
-      <a class="text-link" href="{{ url_for('recipes_page') }}">Explorar recetas de Sazón Abroad</a>
+      <p>Busca un plato y pulsa «Guardar y adaptar» para tenerlo a mano aquí.</p>
+      <a class="text-link" href="{{ url_for('find') }}">Buscar recetas</a>
     </div>
   {% endif %}
 </section>
