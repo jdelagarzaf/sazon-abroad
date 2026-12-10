@@ -162,7 +162,7 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertIn("TAVILY_API_KEY", carts.current(self.owner)["stores"]["errors"][0]["message"])
         self.assertEqual(carts.current(self.owner)["stores"]["searches"], [])
-        self.assertIn(b"Productos verificados: 0", self.client.get('/mi-carrito').data)
+        self.assertIn(b"0 de 1 productos con evidencia", self.client.get('/mi-carrito').data)
 
     def test_store_links_are_escaped_and_counted_as_candidates(self):
         draft = self.create()
@@ -184,7 +184,7 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", page)
         self.assertIn("&lt;script&gt;", page)
         self.assertIn("1 de 1 productos con evidencia", page)
-        self.assertIn("Productos verificados: 0", page)
+        self.assertIn("Confirma producto, formato, stock y sucursal", page)
 
     def test_substitute_selection_uses_separate_amount_and_preserves_steps(self):
         draft = self.create()

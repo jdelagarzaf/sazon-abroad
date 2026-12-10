@@ -16,13 +16,14 @@ from local_model import ModelError, ModelSettings, OllamaClient
 from localization import translate
 
 from recipe_discovery import search_web_recipes
+from retailers import custom_retailers, retailer_options
 from search import normalize
 from recipe_routes import (bookmark_store, cart_store, check_csrf, csrf_token, import_web_bookmark,
                            owner, session_key, store, web_draft_id, workspace)
 from site_preferences import (INGREDIENT_LANGUAGES, SITE_LANGUAGES, country_code, country_flag, country_name,
                               country_options, has_shopping_preferences, interface_language, preferences,
                               read_preferences, recipe_context)
-from shopping_cart import cart_items
+from shopping_cart import cart_items, retailer_preferences, store_location
 from store_search import StoreSearchError, StoreSearchService, manual_search, public_url
 from web_recipe import WebRecipeError, source_recipe_image
 
@@ -129,27 +130,57 @@ def change_location():
 
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
-    values, error = preferences(), None
+    values, error, retailer_error = preferences(), None, None
     identity = session.get("recipe_owner")
-    if not has_shopping_preferences() and identity and (cart := cart_store().current(identity, create=False)):
+    database = cart_store()
+    cart = database.current(identity, create=False) if identity else None
+    if not has_shopping_preferences() and cart:
         context = cart["context"]
         values.update({key: context[key] for key in ("origin_country", "destination_country", "city")})
         inferred = recipe_context(values)
         for key in ("source_language", "target_language"):
             if context[key] in INGREDIENT_LANGUAGES and context[key] != inferred[key]:
                 values[key] = context[key]
+    context = recipe_context(values)
+    location = store_location(context)
+    available = retailer_options(context["destination_country"])
+    saved = database.retailer_settings(identity, context) if identity else None
+    if saved is None and cart and store_location(cart["context"]) == location:
+        saved = cart.get("store_preferences")
+    store_preferences = retailer_preferences(context["destination_country"], saved)
     if request.method == "POST":
         check_csrf()
-        try:
-            session["preferences"] = read_preferences(request.form)
-            session.permanent = True
-            flash("Configuración guardada.", "success")
-            return redirect(url_for("settings"), code=303)
-        except ValueError as exc:
-            error = str(exc)
-            values = {key: request.form.get(key, value) for key, value in values.items()}
+        if request.form.get("action") == "stores":
+            store_preferences = {"ids": list(dict.fromkeys(request.form.getlist("retailers"))),
+                                 "custom": request.form.get("custom_retailers", "").strip(),
+                                 "allow_other": request.form.get("allow_other") == "1"}
+            try:
+                if request.form.get("store_location") != location:
+                    raise ValueError("La ubicación de compra cambió. Revisa las tiendas de la nueva ubicación.")
+                if set(store_preferences["ids"]) - {row["id"] for row in available}:
+                    raise ValueError("Revisa las tiendas seleccionadas para el país de destino.")
+                if len(store_preferences["custom"]) > 400:
+                    raise ValueError("Revisa los dominios de comercios.")
+                store_preferences["custom"] = ", ".join(row["domains"][0] for row in custom_retailers(store_preferences["custom"]))
+                database.save_retailer_settings(owner(), context, store_preferences)
+                session.permanent = True
+                flash("Tiendas guardadas.", "success")
+                return redirect(url_for("settings", _anchor="shopping-stores"), code=303)
+            except ValueError as exc:
+                retailer_error = str(exc)
+        else:
+            try:
+                session["preferences"] = read_preferences(request.form)
+                session.permanent = True
+                flash("Configuración guardada.", "success")
+                return redirect(url_for("settings"), code=303)
+            except ValueError as exc:
+                error = str(exc)
+                values = {key: request.form.get(key, value) for key, value in values.items()}
     return render_template("settings.html", values=values, error=error, languages=SITE_LANGUAGES,
-                           ingredient_languages=INGREDIENT_LANGUAGES), 400 if error else 200
+                           ingredient_languages=INGREDIENT_LANGUAGES, store_context=context, store_location=location,
+                           store_preferences=store_preferences, retailers=available,
+                           retailer_error=retailer_error), 400 if error or retailer_error else 200
 
 
 @app.route("/busqueda", methods=["GET", "POST"])

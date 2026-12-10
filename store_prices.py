@@ -13,6 +13,7 @@ from local_model import NoRedirects
 from retailers import commercial_result, known_product_links, shopping_product
 from recipe_workspace import quantity
 from schema_data import StructuredData, schema_nodes, schema_type
+from search import normalize
 from store_search import public_url
 
 
@@ -210,13 +211,19 @@ def fetch_localized_prices(urls, quotes, progress, now):
 def refresh_prices(draft, targets, progress, alternatives=()):
     now = datetime.now(timezone.utc)
     saved = draft.get("price_quotes", {})
+    context = draft.get("context", {})
+    milan = normalize(context.get("city", "")) in {"milano", "milan"} and normalize(
+        context.get("destination_country", "")) in {"italia", "italy", "it"}
+    if not milan:
+        saved = {url: quote for url, quote in saved.items() if not quote.get("area")}
     targets = set(targets)
     all_urls = targets | {url for group in alternatives for url in group}
     quotes = {url: quote for url in all_urls if (quote := current_quote(saved.get(url), now))}
     fetch_price_batch(targets, quotes, progress)
     unresolved = [group for group in alternatives if not any("cents" in quotes.get(url, {}) for url in group)]
     needed = targets | {url for group in unresolved for url in group}
-    fetch_localized_prices(needed, quotes, progress, now)
+    if milan:
+        fetch_localized_prices(needed, quotes, progress, now)
     # Try a second or third exact listing only while the first one has no useful quote.
     for _ in range(2):
         backup = {next((url for url in group if url not in quotes), None) for group in alternatives

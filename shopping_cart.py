@@ -6,7 +6,9 @@ import json
 from uuid import uuid4
 
 from recipe_workspace import DraftStore, extract_recipe, shopping_list
+from retailers import DEFAULT_PREFERENCES, retailer_options
 from search import normalize
+from site_preferences import country_code
 
 MAX_CART_ROWS = 128
 MAX_SEARCH_PRODUCTS = MAX_CART_ROWS
@@ -14,6 +16,29 @@ MAX_SEARCH_PRODUCTS = MAX_CART_ROWS
 
 class CartStore(DraftStore):
     table = "carts"
+
+    def __init__(self, path=None):
+        super().__init__(path)
+        with self.connect() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS shopping_store_settings (
+                owner TEXT NOT NULL, location TEXT NOT NULL, data TEXT NOT NULL,
+                PRIMARY KEY (owner, location))""")
+
+    def retailer_settings(self, owner, context):
+        with self.connect() as db:
+            row = db.execute("SELECT data FROM shopping_store_settings WHERE owner=? AND location=?",
+                             (owner, store_location(context))).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_retailer_settings(self, owner, context, settings, *, preserve_existing=False):
+        with self.connect() as db:
+            if preserve_existing:
+                db.execute("INSERT OR IGNORE INTO shopping_store_settings VALUES (?,?,?)",
+                           (owner, store_location(context), json.dumps(settings)))
+            else:
+                db.execute("""INSERT INTO shopping_store_settings VALUES (?,?,?)
+                              ON CONFLICT(owner, location) DO UPDATE SET data=excluded.data""",
+                           (owner, store_location(context), json.dumps(settings)))
 
     def current(self, owner, *, create=True):
         # First access from two tabs creates the same cart atomically.
@@ -31,10 +56,21 @@ class CartStore(DraftStore):
             return cart
 
 
-def cart_items(cart):
+def store_location(context):
+    country = context["destination_country"]
+    return f"{country_code(country) or normalize(country)}:{normalize(context['city'])}"
+
+
+def retailer_preferences(country, saved=None):
+    defaults = {"ids": [row["id"] for row in retailer_options(country) if row["id"] in DEFAULT_PREFERENCES],
+                "custom": "", "allow_other": True}
+    return {**defaults, **(saved or {})}
+
+
+def cart_items(cart, *, include_pantry=False):
     # One card per product; preparation belongs to the source recipe, not its identity.
     # The existing quantity rules sum compatible units without guessing conversions.
-    rows, names, presentations = [], {}, {}
+    rows, names, presentations, catalog_ids = [], {}, {}, {}
     for source in cart["rows"]:
         row = dict(source)
         key = "selected_name" if row.get("selected_name") else "local_name"
@@ -43,6 +79,8 @@ def cart_items(cart):
             row[key] = names.setdefault(normalize(value), value)
             if row.get("preparation"):
                 presentations.setdefault(normalize(value), []).append(row["preparation"])
+            if not row.get("selected_name") and row.get("catalog_id"):
+                catalog_ids.setdefault(normalize(value), row["catalog_id"])
         row["preparation"] = ""
         rows.append(row)
     groups = {}
@@ -69,7 +107,11 @@ def cart_items(cart):
             item["notes"].append("Presentación en las recetas: " + " · ".join(dict.fromkeys(presentations[identity])))
         item["recipes"] = list({row["source_recipe_id"]: {"id": row["source_recipe_id"], "title": row["source_recipe_title"],
             "row_id": row["source_row_id"]} for row in cart["rows"] if row["id"] in item["rows"] and row.get("source_recipe_id")}.values())
-    return list(groups.values())
+        key = cart_item_key(item)
+        item["owned"] = key in cart.get("pantry_items", ())
+        item["catalog_id"] = catalog_ids.get(identity)
+        item["amount"] = cart.get("amount_overrides", {}).get(key, item["amount"])
+    return [item for item in groups.values() if include_pantry or not item["owned"]]
 
 
 def cart_item_key(item):
@@ -108,4 +150,8 @@ def add_recipe(cart, recipe, row_id=None):
         return updated, len(eligible), len(source) - len(eligible)
     updated["checklist_id"] = uuid4().hex
     updated.update(rows=list(entries.values()), stores=None, store_assignments={}, status="editable", error=None)
+    if updated.get("pantry_items") or updated.get("amount_overrides"):
+        keys = {cart_item_key(item) for item in cart_items(updated, include_pantry=True)}
+        updated["pantry_items"] = [key for key in updated.get("pantry_items", ()) if key in keys]
+        updated["amount_overrides"] = {key: value for key, value in updated.get("amount_overrides", {}).items() if key in keys}
     return updated, len(eligible), len(source) - len(eligible)

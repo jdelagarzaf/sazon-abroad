@@ -1,36 +1,57 @@
-<header class="page-heading">
-  <a class="text-link" href="{{ url_for('workspace.cart') }}">← {{ _("Lista de compra") }}</a>
-  <h1 class="mt-3">{{ _("Modo de compra") }}</h1>
-  <p>{{ draft.context.city }}, {{ _(country_name(draft.context.destination_country)) }}</p>
+{% set section = shop_groups[shop_index] %}
+{% set shop_total = section['items']|length %}
+{% set unassigned = shopping|length - purchase_plan.covered %}
+<header class="shopping-heading">
+  <div>
+    <a class="text-link" href="{{ url_for('workspace.cart', mode='plan') }}">← {{ _("Listas por tienda") }}</a>
+    <h1>{{ _("Modo de compra") }}</h1>
+    <p>{{ draft.context.city }}, {{ country_name(draft.context.destination_country) }}</p>
+  </div>
 </header>
-<div class="in-store-groups">
-{% for section in cart_sections if section.store %}
-  <section class="in-store-group" aria-labelledby="shop-{{ section.store.id }}" data-store-checklist>
-    <div class="section-title">
-      <h2 id="shop-{{ section.store.id }}">{{ section.store.name }}</h2>
-      <p class="text-sm text-muted" role="status"><span data-store-collected>0</span> / {{ section['items']|length }} {{ _("recogidos") }}</p>
+<nav class="shopping-store-tabs" aria-label="{{ _('Tiendas de la compra') }}">
+  {% for group in shop_groups %}
+    <a href="{{ url_for('workspace.cart', mode='shop', store=group.store.id) }}"{% if loop.index0 == shop_index %} aria-current="page"{% endif %}>{{ group.store.name }}</a>
+  {% endfor %}
+</nav>
+<section class="shopping-trip" aria-labelledby="shopping-store-name" data-store-checklist>
+  <header class="shopping-trip-heading">
+    <div>
+      <p class="shopping-store-number">{{ _("Tienda {current} de {total}", current=shop_index+1, total=shop_groups|length) }}</p>
+      <h2 id="shopping-store-name">{{ section.store.name }}</h2>
     </div>
-    <progress aria-label="{{ _('Productos recogidos') }}" data-store-progress value="0" max="{{ section['items']|length }}"></progress>
+    {% if section.store.logo %}<img src="{{ url_for('static', filename=section.store.logo) }}" alt="" width="58" height="42">{% endif %}
+  </header>
+  <p role="status"><span data-store-collected>0</span> / {{ shop_total }} {{ _("recogidos") }}</p>
+  <progress aria-label="{{ _('Productos recogidos') }}" data-store-progress value="0" max="{{ shop_total }}"></progress>
+  {% for category, items in shop_categories.items() %}
+    <h3 class="shopping-aisle">{{ _(category) }}</h3>
     <ul class="in-store-products">
-    {% for item in section['items'] %}
-      {% set price=pricing.rows.get(item.name) %}
-      {% set subtotal=price.subtotal if price and not price.reference and price.subtotal is defined else 0 %}
-      <li><label class="in-store-item">
-        <input type="checkbox" class="cart-purchase-check"
-          data-purchase-check="{{ draft.get('checklist_id', draft.id) }}:{{ section.store.id }}:{{ item.key }}:{{ item.amount }}"
-          data-package-cost="{{ subtotal }}">
-        <span class="grow">
-          <strong>{{ item.name }}</strong>
-          <small>{{ item.origins|map(attribute='name')|unique|join(', ') }} · {{ _(item.amount) }}</small>
-        </span>
-        {% if subtotal %}<span>{{ format_euros(subtotal) }}</span>{% endif %}
-      </label></li>
-    {% endfor %}
+      {% for item in items %}
+        {% set price = pricing.rows.get(item.name) %}
+        {% set subtotal = price.subtotal if price and not price.reference and price.subtotal is defined else 0 %}
+        {% set photo = shop_photos.get(item.catalog_id) %}
+        <li class="shopping-trip-item">
+          <label class="in-store-item">
+            <span class="shopping-ink-wrap"><input type="checkbox" class="cart-purchase-check" data-purchase-check="{{ purchase_key(section, item) }}" data-package-cost="{{ subtotal }}">{{ checkmark() }}</span>
+            {% if photo %}<img class="shopping-trip-photo" src="{{ photo.thumbnail }}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" title="{{ photo.author }} · {{ photo.license }}">{% endif %}
+            <span class="in-store-item-copy"><strong>{{ item.name }}</strong><small>{{ item.origins|map(attribute='name')|unique|join(', ') }} · {{ _(item.amount) }}</small></span>
+            {% if subtotal %}<span class="shopping-trip-price">≈ {{ format_euros(subtotal) }}</span>{% endif %}
+          </label>
+          <a class="shopping-trip-product-link" href="{{ item.hit.url }}" target="_blank" rel="noopener noreferrer">{{ _("Ver ficha en la tienda") }} ↗</a>
+        </li>
+      {% endfor %}
     </ul>
-    {% if section.store.id in pricing.stores %}<p class="text-sm mt-4">{{ _("Subtotal estimado de lo recogido") }} <strong data-store-total>{{ format_euros(0) }}</strong></p>{% endif %}
-  </section>
-{% endfor %}
-  {% set unassigned = shopping|length - purchase_plan.covered %}
-  {% if unassigned %}<p class="notice">{{ _("1 producto sigue sin tienda asignada.") if unassigned == 1 else _("{count} productos siguen sin tienda asignada.", count=unassigned) }} <a class="text-link" href="{{ url_for('workspace.cart') }}">{{ _("Ver lista de compra") }}</a></p>{% endif %}
-</div>
-<script src="{{ url_for('static', filename='store-planner.js') }}" defer></script>
+  {% endfor %}
+  <p class="shopping-complete-stamp" data-store-complete hidden>{{ _("Lista de esta tienda completada") }}</p>
+  {% if not unassigned %}
+    {% for group in shop_groups %}{% for item in group['items'] %}<span data-trip-key="{{ purchase_key(group, item) }}" hidden></span>{% endfor %}{% endfor %}
+    <p class="shopping-complete-stamp" data-trip-complete hidden>{{ _("Compra completada") }}</p>
+  {% endif %}
+  <footer class="shopping-trip-footer">
+    {% if section.store.id in pricing.stores %}<p>{{ _("Subtotal estimado de lo recogido") }} <strong data-store-total>{{ format_euros(0) }}</strong></p>{% endif %}
+    {% if shop_index+1 < shop_groups|length %}
+      <a class="button" href="{{ url_for('workspace.cart', mode='shop', store=shop_groups[shop_index+1].store.id) }}">{{ _("Siguiente tienda") }} →</a>
+    {% else %}<a class="recipe-secondary-button" href="{{ url_for('workspace.cart', mode='plan') }}">{{ _("Volver al plan") }} →</a>{% endif %}
+  </footer>
+</section>
+{% if unassigned %}<p class="notice mt-4">{{ _("1 producto sigue sin tienda asignada.") if unassigned == 1 else _("{count} productos siguen sin tienda asignada.", count=unassigned) }} <a class="text-link" href="{{ url_for('workspace.cart', mode='plan') }}">{{ _("Ver lista de compra") }}</a></p>{% endif %}

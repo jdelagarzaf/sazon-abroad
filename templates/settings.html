@@ -47,4 +47,33 @@
     <button class="button" type="submit">{{ _("Guardar configuración") }}</button>
   </form>
 </section>
+<section id="shopping-stores" class="adapt-panel mt-7 space-y-4 rounded-2xl border border-line bg-surface p-5" aria-labelledby="shopping-stores-heading">
+  <div>
+    <h2 id="shopping-stores-heading">{{ _("Tus tiendas preferidas") }}</h2>
+    <p class="mt-1 text-sm text-muted">{{ store_context.city }}, {{ country_name(store_context.destination_country) }}</p>
+    <p class="mt-2 text-sm text-muted">{{ _("Estas tiendas se guardan para esta ciudad y país de compra.") }}</p>
+  </div>
+  {% if retailer_error %}<p class="notice" role="alert">{{ _(retailer_error) }}</p>{% endif %}
+  <form method="post" class="space-y-4">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="stores">
+    <input type="hidden" name="store_location" value="{{ store_location }}">
+    {% if retailers %}
+      <fieldset aria-label="{{ _('Tus tiendas preferidas') }}" class="store-brand-grid">
+        {% for retailer in retailers %}
+        <label class="store-brand-choice">
+          <input type="checkbox" name="retailers" value="{{ retailer.id }}" {% if retailer.id in store_preferences.ids %}checked{% endif %}>
+          <span class="store-brand-card">{% if retailer.logo %}<img src="{{ url_for('static', filename=retailer.logo) }}" alt="" width="64" height="48">{% endif %}<span>{{ retailer.name }}</span><span class="store-brand-check" aria-hidden="true">✓</span></span>
+        </label>
+        {% endfor %}
+      </fieldset>
+    {% else %}<p>{{ _("Añade los dominios de tus comercios para buscar en este país.") }}</p>{% endif %}
+    <div>
+      <label for="custom-retailers">{{ _("Otros comercios (hasta 3 dominios)") }}</label>
+      <input id="custom-retailers" class="w-full" name="custom_retailers" value="{{ store_preferences.custom }}" maxlength="400" placeholder="supermarket.example">
+    </div>
+    {% if retailers %}<label class="store-check-label"><input type="checkbox" name="allow_other" value="1" {% if store_preferences.allow_other %}checked{% endif %}>{{ _("Buscar en otros supermercados y tiendas especializadas si hace falta") }}</label>{% endif %}
+    <p class="text-sm text-muted">{{ _("La cobertura de tu sucursal o código postal se comprueba en la tienda.") }}</p>
+    <button class="button" type="submit">{{ _("Guardar tiendas") }}</button>
+  </form>
+</section>
 {% endblock %}

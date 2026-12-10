@@ -14,7 +14,7 @@ from uuid import uuid4
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from adaptation import AdaptationRequest
-from ingredient_views import load_photos
+from ingredient_views import get_catalog, load_photos
 from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
@@ -23,12 +23,12 @@ from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
 from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search, public_url
 from store_prices import estimates, format_euros, price_sources, price_target, published_package_total, refresh_prices
-from retailers import (DEFAULT_PREFERENCES, SPECIALTY_PRODUCTS, commercial_result, known_product_links, retailer_options,
+from retailers import (SPECIALTY_PRODUCTS, commercial_result, known_product_links, retailer_options,
                        resolve_retailers, shopping_product, specialty_retailers)
 from search import normalize
 from site_preferences import has_shopping_preferences, interface_language, recipe_context
 from shopping_plan import STRATEGIES, product_key, purchase_plan
-from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
+from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, retailer_preferences, store_location, MAX_SEARCH_PRODUCTS
 from web_recipe import MAX_WEB_ROWS, WebRecipeError, dish_title, fetch_verified_recipe, fetch_web_recipe
 
 workspace = Blueprint("workspace", __name__)
@@ -87,16 +87,23 @@ def apply_site_context(draft, database, identity):
     if source := draft.get("source_web"):
         changes["source_language"] = source.get("language") or before["source_language"]
     context = {**before, **changes}
-    if context == before:
+    store_scope_changed = store_location(before) != store_location(context)
+    saved_stores = draft.get("store_preferences")
+    configured = database.retailer_settings(identity, context) if draft.get("is_cart") else None
+    stores_changed = configured is not None and draft.get("stores") and configured != saved_stores
+    if context == before and not stores_changed:
         return draft
     location_changed = any(normalize(before[key]) != normalize(context[key])
                            for key in ("city", "destination_country", "target_language"))
     updated = {**draft, "context": context}
-    if location_changed:
+    if location_changed or stores_changed:
         updated.update(stores=None, store_assignments={})
         updated.pop("price_quotes", None)
-        if normalize(before["destination_country"]) != normalize(context["destination_country"]):
-            updated.pop("store_preferences", None)
+    if store_scope_changed:
+        if draft.get("is_cart") and saved_stores:
+            database.save_retailer_settings(identity, before, retailer_preferences(before["destination_country"], saved_stores),
+                                            preserve_existing=True)
+        updated.pop("store_preferences", None)
     if not draft.get("is_cart") and before["target_language"] != context["target_language"]:
         updated["rows"] = deepcopy(draft["rows"])
         for row in updated["rows"]:
@@ -602,11 +609,15 @@ def prepare_store_search(draft, max_products=8):
     if not draft["context"]["city"]:
         raise ValueError("Guarda una ciudad antes de buscar comercios.")
     available = retailer_options(draft["context"]["destination_country"])
-    saved_preferences = draft.get("store_preferences", {})
-    preferred_ids = request.form.getlist("retailers") if "preferences_form" in request.form else saved_preferences.get("ids", [row["id"] for row in available if row["id"] in DEFAULT_PREFERENCES])
-    custom = bounded(request.form.get("custom_retailers", saved_preferences.get("custom", "")), 400, "dominios de comercios")
+    configured = cart_store().retailer_settings(owner(), draft["context"]) if draft.get("is_cart") else None
+    saved_preferences = retailer_preferences(draft["context"]["destination_country"],
+                                             configured if configured is not None else draft.get("store_preferences"))
+    legacy_form = configured is None and "preferences_form" in request.form
+    preferred_ids = request.form.getlist("retailers") if legacy_form else saved_preferences["ids"]
+    custom = bounded(request.form.get("custom_retailers", "") if legacy_form else saved_preferences["custom"],
+                     400, "dominios de comercios")
     preferred = resolve_retailers(draft["context"]["destination_country"], preferred_ids, custom)
-    allow_other = request.form.get("allow_other") == "1" if "preferences_form" in request.form else saved_preferences.get("allow_other", True)
+    allow_other = request.form.get("allow_other") == "1" if legacy_form else saved_preferences["allow_other"]
     preferred_store_ids = {store["id"] for store in preferred}
     additional = [row for row in available if row["id"] not in preferred_store_ids]
     specialty = [row for row in specialty_retailers(draft["context"]["destination_country"]) if row["id"] not in preferred_store_ids]
@@ -716,9 +727,9 @@ def cart_add(draft_id):
     return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
 
 
-def cart_plan(draft, shopping):
+def cart_plan(draft, shopping, strategy=None):
     stored = draft.get("stores")
-    strategy = draft.get("plan_strategy", "fewest")
+    strategy = strategy or draft.get("plan_strategy", "fewest")
     quotes = draft.get("price_quotes", {})
     items = {item["name"]: item for item in shopping}
     now = datetime.now(timezone.utc)
@@ -728,6 +739,11 @@ def cart_plan(draft, shopping):
                          draft.get("store_assignments", {}) if stored else {},
                          language=draft["context"]["target_language"], ignore_stale_pins=True,
                          strategy=strategy if quotes else "fewest", price_for=cost if quotes else None)
+
+
+def receipt_totals(pricing):
+    return {"subtotal": sum(pricing["stores"].values()),
+            "priced": sum("subtotal" in row and not row["reference"] for row in pricing["rows"].values())}
 
 
 @workspace.route("/mi-carrito", methods=["GET", "POST"])
@@ -743,9 +759,11 @@ def cart():
                 raise ValueError("Espera a que termine la búsqueda antes de editar el carrito.")
             action = request.form.get("action")
             database = cart_store()
+            destination = {}
             if action == "stores":
                 search = prepare_store_search(draft, MAX_SEARCH_PRODUCTS)
                 start_job(draft, search, kind="search", database=database)
+                destination = {"_anchor": "tiendas"}
             elif action == "prices":
                 shopping = cart_items(draft)
                 sources = price_sources(shopping, cart_plan(draft, shopping), configured_retailers(draft),
@@ -754,17 +772,19 @@ def cart():
                 if not groups:
                     raise ValueError("Busca fichas de productos en tiendas compatibles antes de consultar precios.")
                 targets = {group[0] for group in groups}
-                if draft.get("plan_strategy") in {"lowest", "balanced"}:
+                if request.form.get("compare_prices") == "1" or draft.get("plan_strategy") in {"lowest", "balanced"}:
                     targets = {url for group in groups for url in group}
                 def check_prices(data, progress):
                     return refresh_prices(data, targets, progress, groups)
                 start_job(draft, check_prices, kind="prices", database=database)
+                destination = {"_anchor": "tiendas"}
             elif action == "strategy":
                 strategy = request.form.get("strategy")
                 if strategy not in STRATEGIES:
                     raise ValueError("Elige una prioridad de compra.")
                 draft["plan_strategy"] = strategy
                 database.save(owner(), draft, draft["revision"])
+                destination = {"_anchor": "tiendas"}
             elif action in {"store_plan", "reset_store_plan"}:
                 stored = draft.get("stores")
                 if not stored:
@@ -774,52 +794,101 @@ def cart():
                               language=draft["context"]["target_language"])
                 draft["store_assignments"] = pins
                 database.save(owner(), draft, draft["revision"])
-            elif action in {"remove", "clear", "location"}:
-                if action == "remove":
-                    item = next((item for item in cart_items(draft) if cart_item_key(item) == request.form.get("item")), None)
+                destination = {"mode": "plan"}
+            elif action in {"remove", "clear", "location", "pantry", "amount"}:
+                if action in {"remove", "pantry", "amount"}:
+                    key = request.form.get("item")
+                    item = next((item for item in cart_items(draft, include_pantry=True) if cart_item_key(item) == key), None)
                     if not item:
                         raise ValueError("Ese producto ya no está en el carrito. Recarga la página.")
-                    draft["rows"] = [row for row in draft["rows"] if row["id"] not in item["rows"]]
+                    pantry = set(draft.get("pantry_items", ()))
+                    amounts = draft.setdefault("amount_overrides", {})
+                    if action == "remove":
+                        draft["rows"] = [row for row in draft["rows"] if row["id"] not in item["rows"]]
+                        pantry.discard(key)
+                        amounts.pop(key, None)
+                    elif action == "pantry":
+                        if request.form.get("owned") == "1":
+                            pantry.add(key)
+                        else:
+                            pantry.discard(key)
+                    elif amount := bounded(request.form.get("amount", ""), 100, "cantidad"):
+                        amounts[key] = amount
+                    else:
+                        amounts.pop(key, None)
+                    draft["pantry_items"] = sorted(pantry)
                 elif action == "clear":
                     draft["rows"] = []
                     draft["checklist_id"] = uuid4().hex
                     draft.pop("price_quotes", None)
+                    draft.pop("pantry_items", None)
+                    draft.pop("amount_overrides", None)
                 else:
                     if has_shopping_preferences():
-                        return redirect(url_for("settings"), code=303)
-                    draft["context"]["city"] = bounded(request.form.get("city", ""), 160, "ciudad", True)
+                        return redirect(url_for("settings", _anchor="shopping-stores"), code=303)
+                    city = bounded(request.form.get("city", ""), 160, "ciudad", True)
+                    if normalize(city) != normalize(draft["context"]["city"]):
+                        if saved := draft.pop("store_preferences", None):
+                            database.save_retailer_settings(owner(), draft["context"], retailer_preferences(
+                                draft["context"]["destination_country"], saved), preserve_existing=True)
+                    draft["context"]["city"] = city
                     draft.pop("price_quotes", None)
                 draft.update(stores=None, store_assignments={}, error=None)
                 database.save(owner(), draft, draft["revision"])
             else:
                 raise ValueError("Acción desconocida.")
-            return redirect(url_for("workspace.cart"), code=303)
+            return redirect(url_for("workspace.cart", **destination), code=303)
         except (ValueError, ModelError) as exc:
             error = str(exc)
             draft = get_cart()
-    shopping = cart_items(draft)
-    preferences = draft.get("store_preferences", {"ids": [row["id"] for row in retailer_options(draft["context"]["destination_country"]) if row["id"] in DEFAULT_PREFERENCES], "custom": "", "allow_other": True})
-    if error and request.form.get("action") == "stores" and "preferences_form" in request.form:
-        preferences = {"ids": request.form.getlist("retailers"), "custom": request.form.get("custom_retailers", ""), "allow_other": request.form.get("allow_other") == "1"}
+    notepad = cart_items(draft, include_pantry=True)
+    shopping = [item for item in notepad if not item["owned"]]
+    saved = cart_store().retailer_settings(owner(), draft["context"])
+    preferences = retailer_preferences(draft["context"]["destination_country"],
+                                        saved if saved is not None else draft.get("store_preferences"))
     plan = cart_plan(draft, shopping)
     price_quotes = draft.get("price_quotes", {})
-    sources = price_sources(shopping, plan, configured_retailers(draft), preferences, draft["context"]["target_language"])
-    grouped = bool(draft.get("stores")) and draft["status"] != "working"
-    sections = list(plan["groups"]) if grouped else [{"store": None, "items": shopping}]
-    if grouped:
+    retailers = configured_retailers(draft)
+    language = draft["context"]["target_language"]
+    sources = price_sources(shopping, plan, retailers, preferences, language)
+    pricing = estimates(plan, price_quotes, shopping, sources)
+    receipt = receipt_totals(pricing)
+    active_strategy = draft.get("plan_strategy", "fewest")
+    strategy_options = {}
+    if plan["covered"] and draft["status"] != "working":
+        for strategy in ("lowest", "balanced", "fewest"):
+            option = cart_plan(draft, shopping, strategy) if price_quotes and strategy != active_strategy else plan
+            totals = receipt
+            if option is not plan:
+                option_sources = price_sources(shopping, option, retailers, preferences, language)
+                totals = receipt_totals(estimates(option, price_quotes, shopping, option_sources))
+            strategy_options[strategy] = {"stores": option["store_count"], **totals}
+    plan_ready = bool(draft.get("stores")) and draft["status"] != "working"
+    mode = request.args.get("mode") if plan_ready else ""
+    sections = list(plan["groups"]) if mode == "plan" else []
+    if mode == "plan":
         remaining = [item for item in shopping if item["name"] not in plan["assignments"]]
         if remaining:
             sections.append({"store": None, "items": remaining})
-    return render_template("shopping_cart.html", draft=draft, shopping=shopping, error=error,
-        cart_item_key=cart_item_key, cart_sections=sections, cart_grouped=grouped,
+    shop_groups = plan["groups"] if mode == "shop" else []
+    shop_index = next((index for index, group in enumerate(shop_groups)
+                       if group["store"]["id"] == request.args.get("store")), 0)
+    shop_categories, shop_photos = {}, {}
+    if shop_groups:
+        catalog = {item["id"]: item for item in get_catalog()[0]["ingredients"]}
+        for item in shop_groups[shop_index]["items"]:
+            entry = catalog.get(item["catalog_id"], {})
+            shop_categories.setdefault(entry.get("category") or "Otros productos", []).append(item)
+        shop_photos = load_photos()
+    return render_template("shopping_cart.html", draft=draft, notepad=notepad, shopping=shopping, error=error,
+        cart_item_key=cart_item_key, cart_sections=sections, shopping_mode=bool(shop_groups), plan_mode=mode == "plan",
+        plan_ready=plan_ready, shop_groups=shop_groups, shop_index=shop_index, shop_categories=shop_categories,
+        shop_photos=shop_photos,
         allocations={row["name"]: row for row in plan["rows"]},
-        pricing=estimates(plan, price_quotes, shopping, sources), format_euros=format_euros,
+        pricing=pricing, receipt=receipt, active_strategy=active_strategy, strategy_options=strategy_options, format_euros=format_euros,
         prices_checked=bool(price_quotes), prices_available=any(sources.values()),
-        retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
-        search_products=list(dict.fromkeys(item["name"] for item in shopping)),
-        purchase_plan=plan,
-        shopping_mode=request.args.get("mode") == "shop" and grouped and bool(plan["groups"]),
-        recipe_count=len({recipe["id"] for item in shopping for recipe in item["recipes"]}),
+        stores_configured=bool(preferences["ids"] or preferences["custom"]), purchase_plan=plan,
+        recipe_count=len({recipe["id"] for item in notepad for recipe in item["recipes"]}),
         search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200
 
 

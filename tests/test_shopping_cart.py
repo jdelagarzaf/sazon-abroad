@@ -118,7 +118,8 @@ class CartTests(unittest.TestCase):
         page = self.client.get('/mi-carrito').get_data(as_text=True)
         self.assertIn('2 de 2 productos con evidencia', page)
         self.assertIn('1 tienda', page)
-        self.assertIn('<h3>Esselunga</h3>', page)
+        self.assertNotIn('class="cart-store-heading"', page)
+        self.assertIn('<h3>Esselunga</h3>', self.client.get('/mi-carrito?mode=plan').get_data(as_text=True))
         self.assertEqual(self.carts.current(self.owner)['status'], 'ready')
         with patch('recipe_routes.StoreSearchService.search') as lookup:
             self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('sale'): 'esselunga'}).status_code, 303)
@@ -150,13 +151,13 @@ class CartTests(unittest.TestCase):
             self.assertEqual(self.post(action='prices').status_code, 303)
             self.assertEqual(fetch.call_count, 2)
             lookup.assert_not_called()
-        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        page = self.client.get('/mi-carrito?mode=plan').get_data(as_text=True)
         self.assertIn('1,89 € · precio publicado', page)
         self.assertIn('3,78 €</strong> · 2 envases', page)
         self.assertIn('1 de 2 con precio', page)
         self.assertIn('Precio sin confirmar', page)
         self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key(name): 'esselunga'}).status_code, 303)
-        reassigned = self.client.get('/mi-carrito').get_data(as_text=True)
+        reassigned = self.client.get('/mi-carrito?mode=plan').get_data(as_text=True)
         self.assertNotIn('1,89 € · precio publicado', reassigned)
         self.assertIn('0 de 2 con precio', reassigned)
 
@@ -239,7 +240,7 @@ class CartTests(unittest.TestCase):
                 {'url': f'https://www.{store}.it/p/{name.replace(" ", "-")}/12345678', 'title': name} for store in stores]}
                 for name, stores in [('pecorino romano', ['esselunga', 'penny']), ('sale', ['esselunga']), ('riso', [])]]}
         self.carts.save(self.owner, cart, cart['revision'])
-        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        page = self.client.get('/mi-carrito?mode=plan').get_data(as_text=True)
         checkout = page.split('<ul class="cart-products">', 1)[1].split('</ul>', 1)[0]
         self.assertEqual(checkout.count('class="cart-product"'), 3)
         self.assertEqual(checkout.count('class="cart-store-heading"'), 2)
@@ -260,7 +261,7 @@ class CartTests(unittest.TestCase):
         with patch('recipe_routes.StoreSearchService.search') as lookup:
             self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('pecorino romano'): 'penny'}).status_code, 303)
             lookup.assert_not_called()
-        page = self.client.get('/mi-carrito').get_data(as_text=True)
+        page = self.client.get('/mi-carrito?mode=plan').get_data(as_text=True)
         checkout = page.split('<ul class="cart-products">', 1)[1].split('</ul>', 1)[0]
         self.assertEqual(checkout.count('class="cart-product"'), 3)
         self.assertEqual(checkout.count('class="cart-store-heading"'), 3)
@@ -268,6 +269,23 @@ class CartTests(unittest.TestCase):
         self.assertIn('>pecorino romano</a></strong>', penny_group)
         self.assertIn('href="https://www.penny.it/p/pecorino-romano/12345678"', penny_group)
         self.assertNotIn('>sale</a></strong>', penny_group)
+        penny_checklist = self.client.get('/mi-carrito?mode=shop&store=penny').get_data(as_text=True)
+        self.assertIn('Tienda 2 de 2', penny_checklist)
+        self.assertEqual(penny_checklist.count('data-purchase-check='), 1)
+
+    def test_notepad_quantities_and_pantry_apply_without_editing_the_recipe(self):
+        recipe = self.recipe()
+        self.add(recipe)
+        key = cart_item_key(cart_items(self.carts.current(self.owner))[0])
+        self.assertEqual(self.post(action='amount', item=key, amount='250 g').status_code, 303)
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '250 g')
+        self.assertEqual(self.post(action='pantry', item=key, owned='1').status_code, 303)
+        self.assertEqual(cart_items(self.carts.current(self.owner)), [])
+        self.assertTrue(cart_items(self.carts.current(self.owner), include_pantry=True)[0]['owned'])
+        self.assertIn('Todo está en tu despensa.', self.client.get('/mi-carrito').get_data(as_text=True))
+        self.assertEqual(self.post(action='pantry', item=key, owned='0').status_code, 303)
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '250 g')
+        self.assertEqual(DraftStore(self.path).get(self.owner, recipe['id'])['rows'][0]['amount'], '100 g')
 
     def test_different_recipe_presentations_merge_with_visible_unique_origins(self):
         one, two = self.recipe('100 gr.'), self.recipe('0.2 kg', 'Pecorino Romano', 'Ensalada')

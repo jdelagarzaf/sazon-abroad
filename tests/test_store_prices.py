@@ -86,7 +86,8 @@ class StorePriceTests(unittest.TestCase):
         localized = {"cents": 199, "product_name": "Olio di semi di girasole 1 litro", "area": "Milano 20121"}
         with patch("store_prices.fetch_price", return_value={"checked_at": now}) as fetch, \
              patch("localized_prices.localized_esselunga_offers", return_value=[(esselunga, localized)]) as browser:
-            checked = refresh_prices({}, {esselunga}, lambda _: None, [(esselunga, CONAD)])
+            checked = refresh_prices({"context": {"city": "Milano", "destination_country": "Italia"}},
+                                     {esselunga}, lambda _: None, [(esselunga, CONAD)])
         fetch.assert_called_once_with(esselunga)
         browser.assert_called_once_with([esselunga])
         self.assertEqual(checked["price_quotes"][esselunga]["area"], "Milano 20121")
@@ -100,11 +101,24 @@ class StorePriceTests(unittest.TestCase):
         conad = {"checked_at": now, "cents": 189, "product_name": "Olio di semi di girasole 1 litro"}
         with patch("store_prices.fetch_price", side_effect=[{"checked_at": now}, conad]) as fetch, \
              patch("localized_prices.localized_esselunga_offers", return_value=[]) as browser:
-            draft = refresh_prices({}, {esselunga}, lambda _: None, [(esselunga, CONAD)])
+            draft = refresh_prices({"context": {"city": "Milano", "destination_country": "Italia"}},
+                                   {esselunga}, lambda _: None, [(esselunga, CONAD)])
             draft = refresh_prices(draft, {esselunga}, lambda _: None, [(esselunga, CONAD)])
         self.assertEqual(fetch.call_count, 2)
         browser.assert_called_once_with([esselunga])
         self.assertEqual(draft["price_quotes"][CONAD], conad)
+
+    def test_milan_price_fallback_does_not_run_for_another_city(self):
+        now = datetime.now(timezone.utc).isoformat()
+        esselunga = "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/353143/esselunga-olio-di-semi-di-girasole-1-litro"
+        draft = {"context": {"city": "Roma", "destination_country": "Italia"},
+                 "price_quotes": {esselunga: {"checked_at": now, "cents": 199, "area": "Milano 20121"}}}
+        with patch("store_prices.fetch_price", return_value={"checked_at": now}) as fetch, \
+             patch("localized_prices.localized_esselunga_offers") as browser:
+            checked = refresh_prices(draft, {esselunga}, lambda _: None)
+        fetch.assert_called_once_with(esselunga)
+        browser.assert_not_called()
+        self.assertNotIn("cents", checked["price_quotes"][esselunga])
 
     def test_old_soup_matches_do_not_become_price_sources(self):
         stores = retailer_options("Italia") + specialty_retailers("Italia")

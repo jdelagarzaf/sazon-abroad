@@ -73,6 +73,23 @@ class SitePreferencesTests(unittest.TestCase):
         self.assertIn('name="city" value="Roma"', page)
         self.assertIn('<option value="fr" lang="fr" selected>', page)
 
+    def test_store_options_are_saved_independently_for_each_shopping_location(self):
+        self.save_settings(destination_country="Germany", city="Berlin")
+        csrf = self.session_value("recipe_csrf")
+        saved = self.client.post("/settings", data={"csrf": csrf, "action": "stores",
+                                 "store_location": "DE:berlin", "custom_retailers": "shop.example.de"})
+        self.assertEqual(saved.location, "/settings#shopping-stores")
+        self.assertIn('value="shop.example.de"', self.client.get("/settings").get_data(as_text=True))
+        hamburg = self.save_settings(destination_country="Germany", city="Hamburg").get_data(as_text=True)
+        self.assertNotIn("shop.example.de", hamburg)
+        self.assertEqual(self.client.post("/settings", data={"csrf": csrf, "action": "stores",
+                         "store_location": "DE:berlin", "custom_retailers": "stale.example.de"}).status_code, 400)
+        berlin = self.save_settings(destination_country="Germany", city="Berlin").get_data(as_text=True)
+        self.assertIn('value="shop.example.de"', berlin)
+        cart_page = self.client.get("/mi-carrito").get_data(as_text=True)
+        self.assertNotIn('name="custom_retailers"', cart_page)
+        self.assertIn('/settings#shopping-stores', cart_page)
+
     def test_quick_location_preserves_language_and_returns_to_explore(self):
         self.save_settings(language="it", city="Milano")
         response = self.client.post("/location", data={
@@ -140,6 +157,11 @@ class SitePreferencesTests(unittest.TestCase):
         self.assertEqual(updated["store_assignments"], {})
         self.assertNotIn("price_quotes", updated)
         self.assertNotIn("store_preferences", updated)
+        response = self.client.post("/settings", data={
+            "csrf": self.session_value("recipe_csrf"), "action": "stores",
+            "store_location": "DE:berlin", "custom_retailers": "shop.example",
+        })
+        self.assertEqual(response.status_code, 303)
         with (
             patch("recipe_routes.jobs.submit", side_effect=lambda job: job()),
             patch("recipe_routes.StoreSearchService.search", return_value={
@@ -148,6 +170,5 @@ class SitePreferencesTests(unittest.TestCase):
         ):
             self.client.post("/mi-carrito", data={
                 "csrf": self.session_value("recipe_csrf"), "revision": updated["revision"], "action": "stores",
-                "custom_retailers": "shop.example", "preferences_form": "1",
             })
         lookup.assert_called_once_with("Parmigiano Reggiano", "Berlin", "Alemania", "de", domains=["shop.example"])
