@@ -1,13 +1,55 @@
 {% extends 'base.html' %}
 {% from 'recipe_cards.html' import recipe_grid %}
 {% block title %}{{ _("Mi recetario") }} · Sazón Abroad{% endblock %}
+{% block page_class %} site-layout--cookbook{% endblock %}
 {% block content %}
-<header class="section-title page-heading">
-  <h1 class="editorial-heading">{{ _("Mi recetario") }}</h1>
-  <a class="button" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
-</header>
-<section class="home-section" aria-label="{{ _('Mi recetario') }}">
-  {% if recipes %}{{ recipe_grid(recipes, saved=true) }}
-  {% else %}<div class="editorial-empty"><p>{{ _("Guarda una receta que quieras volver a cocinar.") }}</p><a class="text-link" href="{{ url_for('find', mode='recipes') }}">{{ _("Explorar recetas") }} →</a></div>{% endif %}
-</section>
+{% set leaves = recipes|batch(2)|list %}
+<div class="cookbook" data-cookbook
+     data-folio-single="{{ _('Página {first} de {total}') }}"
+     data-folio-pair="{{ _('Páginas {first}–{last} de {total}') }}">
+  <header class="cookbook-toolbar">
+    <h1 id="cookbook-title" tabindex="-1">{{ _("Mi recetario") }}</h1>
+    <div class="cookbook-actions">
+      <button type="button" class="cookbook-control" data-close-cover hidden>{{ _("Cerrar recetario") }}</button>
+      <a class="button" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
+    </div>
+  </header>
+  <div class="cookbook-cover-stack" data-cookbook-cover hidden>
+    <button class="cookbook-cover" type="button" data-open-cover aria-controls="cookbook-index" aria-label="{{ _('Abrir recetario') }}">
+      <span class="cookbook-cover-ornament" aria-hidden="true">❦</span>
+      <span class="cookbook-cover-brand" aria-hidden="true">Sazón Abroad</span>
+      <span class="cookbook-cover-title" aria-hidden="true">{{ _("Mi recetario") }}</span>
+      <span class="cookbook-cover-cta">{{ _("Abrir recetario") }} <span aria-hidden="true">→</span></span>
+    </button>
+  </div>
+  <section id="cookbook-index" class="cookbook-index" aria-label="{{ _('Índice de recetas') }}">
+    <div class="cookbook-spread">
+      {% for leaf in leaves %}
+        <div class="cookbook-leaf" data-cookbook-leaf>
+          <h2 class="cookbook-leaf-heading">{{ _("Índice de recetas") }}</h2>
+          {{ recipe_grid(leaf, saved=true) }}
+          <span class="cookbook-leaf-number" aria-hidden="true">{{ loop.index }}</span>
+        </div>
+      {% else %}
+        <div class="cookbook-leaf" data-cookbook-leaf>
+          <h2 class="cookbook-leaf-heading">{{ _("Índice de recetas") }}</h2>
+          <div class="cookbook-empty">
+            <p>{{ _("Guarda una receta que quieras volver a cocinar.") }}</p>
+            <a class="text-link" href="{{ url_for('find', mode='recipes') }}">{{ _("Explorar recetas") }} →</a>
+          </div>
+          <span class="cookbook-leaf-number" aria-hidden="true">1</span>
+        </div>
+      {% endfor %}
+      <div class="cookbook-leaf cookbook-endpaper" data-cookbook-endpaper aria-hidden="true" hidden>
+        <img src="{{ url_for('static', filename='editorial/market-engraving.png') }}" alt="" decoding="async">
+      </div>
+    </div>
+    <nav class="cookbook-pagination" aria-label="{{ _('Páginas del recetario') }}" hidden>
+      <button class="cookbook-control" type="button" data-cookbook-prev><span aria-hidden="true">←</span> {{ _("Anterior") }}</button>
+      <span class="cookbook-pagination-status" data-cookbook-status role="status"></span>
+      <button class="cookbook-control" type="button" data-cookbook-next>{{ _("Siguiente") }} <span aria-hidden="true">→</span></button>
+    </nav>
+  </section>
+</div>
+<script src="{{ url_for('static', filename='cookbook.js') }}" defer></script>
 {% endblock %}

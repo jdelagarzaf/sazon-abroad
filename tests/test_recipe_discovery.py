@@ -76,11 +76,15 @@ class RecipeDiscoveryTests(unittest.TestCase):
             self.assertIn("Algunos resultados ya están en tu recetario", page)
             self.assertNotIn(f'/mi-receta/web/{key}', page)
             web_search.assert_called_once_with("bibimbap", self.search_db)
-        for return_to in ("/busqueda?", "/recetas?"):
+        for return_to, page, location in (
+            ("/busqueda?", "3", "/cookbook"),
+            ("/recetas?", "", "/cookbook"),
+            ("/cookbook?", "3", "/cookbook?page=3"),
+        ):
             removed = self.client.post("/recetas/guardadas", data={
-                "csrf": self.csrf(), "action": "remove", "key": key, "return_to": return_to,
+                "csrf": self.csrf(), "action": "remove", "key": key, "return_to": return_to, "page": page,
             })
-            self.assertEqual(removed.location, "/cookbook")
+            self.assertEqual(removed.location, location)
         self.assertNotIn("Bibimbap", self.client.get(removed.location).get_data(as_text=True))
         self.assertEqual(self.client.get("/explore/recipes/guacamole").status_code, 404)
 

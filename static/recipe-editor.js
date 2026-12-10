@@ -1,11 +1,18 @@
 (() => {
   const paper = document.querySelector('.recipe-paper');
-  if (paper && document.referrer && !location.hash && !paper.querySelector('[data-auto-open]')) {
+  if (paper && document.referrer) {
     const referrer = new URL(document.referrer);
     const cookbook = new URL(paper.dataset.cookbookUrl, location.href);
-    if (referrer.origin === cookbook.origin && referrer.pathname === cookbook.pathname &&
-        performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
-      paper.classList.add('recipe-paper--turning');
+    if (referrer.origin === cookbook.origin && referrer.pathname === cookbook.pathname) {
+      const page = referrer.searchParams.get('page');
+      if (page) {
+        cookbook.searchParams.set('page', page);
+        paper.querySelector('[data-recipe-cookbook-link]').href = cookbook.href;
+      }
+      if (!location.hash && !paper.querySelector('[data-auto-open]') &&
+          performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+        paper.classList.add('recipe-paper--turning');
+      }
     }
   }
 

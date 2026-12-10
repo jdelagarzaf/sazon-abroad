@@ -685,3 +685,176 @@
   }
   @media (max-width: 35rem) { .ingredient-grid { grid-template-columns: minmax(0, 1fr); } }
 }
+
+@layer components {
+  .site-layout--cookbook {
+    background: radial-gradient(ellipse at 63% 28%, #f5e6cf, #e0cbb2 70%, #cbb197);
+  }
+  .cookbook { max-width: 68rem; margin-inline: auto; }
+  .cookbook [hidden] { display: none; }
+  .cookbook-toolbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: .75rem; min-height: 2.85rem; margin-bottom: clamp(1.05rem, 3vw, 2rem);
+  }
+  .cookbook-toolbar h1 { font-size: clamp(1.75rem, 4vw, 2.65rem); line-height: 1.06; }
+  .cookbook-toolbar h1:focus { outline: none; }
+  .cookbook[data-book-state="closed"] .cookbook-toolbar h1 { @apply sr-only; }
+  .cookbook[data-book-state="closed"] .cookbook-toolbar { justify-content: end; }
+  .cookbook-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  .cookbook-actions .button { min-height: 2.65rem; }
+  .cookbook-control {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    padding: .5rem .75rem; min-height: 2.65rem; border: 1px solid #8a54365c;
+    border-radius: .5rem; color: var(--color-brand); font-weight: 650; font-size: .88rem; cursor: pointer;
+  }
+  .cookbook-control:hover { background: #fff3dc8a; }
+  .cookbook-control[aria-disabled="true"] { opacity: .43; cursor: default; background: none; }
+  .cookbook-cover-stack {
+    position: relative; isolation: isolate; perspective: 1300px;
+    width: min(94%, 28rem); aspect-ratio: .79;
+    margin: clamp(.85rem, 3.8vw, 3rem) auto clamp(2rem, 5vw, 4rem);
+  }
+  .cookbook-cover-stack::before {
+    content: ""; position: absolute; z-index: -1; inset: .6rem -.45rem -.62rem .5rem;
+    border-radius: .6rem 1rem 1rem .5rem; border: solid #552832; border-width: 0 .4rem .42rem 0;
+    background:
+      linear-gradient(90deg, #66413261 0, transparent 10%, transparent 95%, #986e4d72),
+      repeating-linear-gradient(0deg, #c4a381 0 1px, #e7d4ae 1px 3px);
+    box-shadow: .48rem .7rem .8rem #4e282b36, 1rem 1.8rem 2.6rem #4e282b46;
+  }
+  .cookbook-cover {
+    --cover-gold: #e8c68a;
+    position: relative; display: grid; width: 100%; height: 100%; isolation: isolate;
+    align-content: center; justify-items: center; gap: clamp(.6rem, 2vw, 1.1rem);
+    padding: 2rem 1.75rem 2.2rem 2.65rem; border: 1px solid #3c2023;
+    border-radius: .62rem 1rem .86rem .52rem;
+    background:
+      linear-gradient(90deg, #21121670 0, #582d38a8 1.15%, #211218a1 6.7%, #b170632c 7.4%, transparent 10%, transparent 96%, #1c101432),
+      radial-gradient(ellipse at 50% 43%, #8f4a503d 0, #29151d42 80%),
+      url("editorial/cookbook-leather.jpg") center / cover, #63313d;
+    color: var(--cover-gold); cursor: pointer; backface-visibility: hidden;
+    box-shadow: inset 0 0 1.3rem #32171d7d, inset .15rem .15rem .22rem #ecb59041;
+    text-shadow: 0 2px 2px #351820a6; transform-origin: left center;
+  }
+  .cookbook-cover::before, .cookbook-cover::after {
+    content: ""; pointer-events: none; position: absolute; z-index: -1;
+    inset: 5.2% 5.4% 5.2% 11%; border: 1px solid #ca98678c; border-radius: .25rem .42rem .42rem .25rem;
+  }
+  .cookbook-cover::after { inset: 6.3% 6.6% 6.3% 12.2%; border-color: #bf905c58; }
+  .cookbook-cover-ornament { font: 400 clamp(2.2rem, 7vw, 4rem) / 1 Georgia, serif; }
+  .cookbook-cover-brand { font-size: clamp(.62rem, 2.3vw, .8rem); font-weight: 750; letter-spacing: .22em; text-transform: uppercase; }
+  .cookbook-cover-title {
+    max-width: 8ch; color: #f0d7a4; font: 570 clamp(2.4rem, 9.5vw, 4.65rem) / .99 var(--font-display);
+    letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere;
+  }
+  .cookbook-cover-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem; margin-top: clamp(.3rem, 3vw, 1.1rem);
+    border: 1px solid #dfb67a9e; border-radius: 2rem; padding: .52rem .9rem;
+    color: #ffe2aa; background: #32162256; font-weight: 650; font-size: .86rem;
+  }
+  .cookbook-cover:hover .cookbook-cover-cta, .cookbook-cover:focus-visible .cookbook-cover-cta { background: #f3c983; color: #4a262b; text-shadow: none; }
+
+  .cookbook-spread {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr); isolation: isolate;
+    padding: 0 .24rem .34rem; border-radius: .65rem .65rem .7rem .7rem;
+    background: url("editorial/cookbook-leather.jpg") center / cover, #63313d;
+    box-shadow: .3rem .6rem .8rem #593c2b40, .9rem 1.2rem 2rem #5838243d; perspective: 1650px;
+  }
+  .cookbook-leaf {
+    --gutter-shadow: linear-gradient(90deg, transparent 90%, #b68b5b28 98%, #7d503459);
+    position: relative; display: grid; grid-template-rows: auto 1fr auto; min-width: 0;
+    min-height: clamp(25rem, 46vw, 34rem); padding: clamp(1rem, 2.7vw, 2rem);
+    border-radius: .38rem .38rem .17rem .55rem;
+    background-color: #f5e7cc;
+    background-image:
+      var(--gutter-shadow),
+      radial-gradient(ellipse at 35% 20%, #fff8eacc 0, #f8ead580 53%, #ead3ac93 100%),
+      url("editorial/recipe-paper/grain.jpg");
+    background-size: 100% 100%, 100% 100%, 43rem auto;
+    box-shadow: inset 0 -.22rem #b990684d, inset 0 -1px #8f614798;
+  }
+  .cookbook-leaf--opposite, .cookbook-endpaper {
+    --gutter-shadow: linear-gradient(90deg, #7d503459, #b68b5b2b 2%, transparent 12%);
+    border-radius: .38rem .44rem .5rem .16rem;
+  }
+  .cookbook-leaf-heading {
+    margin: 0 0 1.3rem; padding-bottom: .65rem; border-bottom: 1px solid #8a54364a;
+    color: #582e3c; font: 580 clamp(1.45rem, 3vw, 2.2rem) / 1.16 var(--font-display); letter-spacing: -.025em;
+  }
+  .cookbook-leaf--opposite .cookbook-leaf-heading { visibility: hidden; }
+  .cookbook-leaf-number {
+    justify-self: start; padding-top: 1.1rem; color: #684536; font: italic 550 1.05rem var(--font-display);
+  }
+  .cookbook-leaf--opposite .cookbook-leaf-number { justify-self: end; }
+  .cookbook-endpaper { place-items: center; }
+  .cookbook-endpaper img {
+    position: absolute; width: min(48%, 12rem); inset: 50% auto auto 50%; translate: -50% -50%;
+    opacity: .38; mix-blend-mode: multiply;
+  }
+  .cookbook-empty { align-self: start; display: grid; gap: .9rem; max-width: 25ch; padding-top: .15rem; }
+  .cookbook-empty p { font: 480 1.38rem / 1.4 var(--font-display); }
+  .cookbook .recipe-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: min-content; gap: clamp(1.25rem, 3.4vw, 2rem); }
+  .cookbook .recipe-preview-link {
+    display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: center; gap: clamp(.7rem, 1.65vw, 1.4rem); min-width: 0;
+  }
+  .cookbook .recipe-card-media {
+    --photo-tilt: -2.5deg;
+    position: relative; isolation: isolate; overflow: visible; aspect-ratio: 1.05;
+    border: 1px solid #dfcfad; border-radius: .09rem; background: #fff9e9;
+    box-shadow: 0 .2rem .45rem #52322037; transform: rotate(var(--photo-tilt));
+  }
+  .cookbook .recipe-grid > li:nth-child(even) .recipe-card-media { --photo-tilt: 2.7deg; }
+  .cookbook .recipe-card-media::before {
+    content: ""; position: absolute; inset: 5% 5% 16%;
+    background:
+      url("editorial/market-engraving.png") center / 56% auto no-repeat,
+      radial-gradient(ellipse at 35% 35%, #ede2c9, #d6bd99);
+  }
+  .cookbook .recipe-card-media::after {
+    content: ""; position: absolute; top: -.35rem; left: 25%; width: 52%; height: 1rem; pointer-events: none;
+    clip-path: polygon(3% 0, 100% 4%, 96% 58%, 99% 100%, 0 97%, 4% 51%);
+    background: repeating-linear-gradient(85deg, #cfab647d 0 2px, #dbb87892 2px 4px);
+    transform: rotate(-7deg); box-shadow: inset 0 1px #efcf8269;
+  }
+  .cookbook .recipe-grid > li:nth-child(even) .recipe-card-media::after { transform: rotate(9deg); }
+  .cookbook .recipe-card-photo {
+    inset: 5% 5% 16%; width: 90%; height: 79%; filter: saturate(.78) sepia(.17) contrast(.96);
+  }
+  .cookbook .recipe-card-copy { padding: .2rem 0; gap: .3rem; }
+  .cookbook .recipe-card-copy h3 { font-size: clamp(1.06rem, 2.1vw, 1.6rem); }
+  .cookbook .recipe-card-copy .recipe-kicker { padding-right: 1.45rem; }
+  .cookbook .recipe-bookmark { position: static; justify-self: end; width: fit-content; margin: .25rem 0 0 auto; }
+  .cookbook .bookmark-button { height: 2rem; min-height: 2rem; width: 2rem; background: #fff7e2a8; box-shadow: none; }
+  .cookbook .bookmark-button:hover { background: #fff7e2; box-shadow: 0 1px 4px #52322037; }
+  .cookbook .recipe-description { font-size: .78rem; }
+  .cookbook-pagination {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+    gap: .36rem; margin-top: 1.5rem;
+  }
+  .cookbook-pagination > :first-child { justify-self: start; }
+  .cookbook-pagination > :last-child { justify-self: end; }
+  .cookbook-pagination-status { color: #644637; font-size: .8rem; font-variant-numeric: tabular-nums; text-align: center; }
+  .cookbook-turn, .cookbook-turn-still { position: absolute; pointer-events: none; }
+  .cookbook-turn { z-index: 3; transform-style: preserve-3d; }
+  .cookbook-turn-still { z-index: 2; overflow: hidden; }
+  .cookbook-turn-face {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden;
+    backface-visibility: hidden; box-shadow: .25rem .2rem .6rem #69412c3b;
+  }
+  .cookbook-turn-back { transform: rotateY(180deg); }
+  @media (min-width: 62rem) {
+    .cookbook[data-book-state="open"] .cookbook-spread { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 61.999rem) {
+    .cookbook-leaf { --gutter-shadow: linear-gradient(90deg, #8b5e3a34, transparent 5%, transparent 96%, #8b5e3a27); }
+  }
+  @media (max-width: 29rem) {
+    .cookbook-cover { gap: .65rem; }
+    .cookbook-cover-title { font-size: clamp(2.3rem, 10.5vw, 3.5rem); }
+    .cookbook-toolbar h1 { font-size: 1.8rem; }
+    .cookbook-pagination { gap: .25rem; }
+    .cookbook-pagination .cookbook-control { gap: .28rem; padding-inline: .5rem; font-size: .78rem; }
+    .cookbook-pagination-status { font-size: .72rem; }
+  }
+}

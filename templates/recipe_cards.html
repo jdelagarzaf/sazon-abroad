@@ -4,6 +4,7 @@
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <input type="hidden" name="key" value="{{ recipe.key }}">
   <input type="hidden" name="return_to" value="{{ request.full_path }}">
+  {% if request.endpoint == 'cookbook' %}<input type="hidden" name="page" value="{{ request.args.get('page', '') }}">{% endif %}
   {% if not saved %}<input type="hidden" name="token" value="{{ recipe.token }}">{% endif %}
   <button type="submit" class="bookmark-button{% if saved %} is-saved{% endif %}"
           name="action" value="{{ 'remove' if saved else 'save' }}" aria-label="{{ action_label }} «{{ recipe.title }}»" title="{{ action_label }}">

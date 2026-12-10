@@ -247,8 +247,11 @@ def update_recipe_bookmark():
     else:
         abort(400)
 
-    if request.form.get("return_to", "").partition("?")[0] == url_for("home"):
+    return_path = request.form.get("return_to", "").partition("?")[0]
+    if return_path == url_for("home"):
         return redirect(url_for("home", _anchor="recetas-guardadas"), code=303)
+    if return_path == url_for("cookbook") and (page := request.form.get("page", type=int)) and page > 0:
+        return redirect(url_for("cookbook", page=page), code=303)
     return redirect(url_for("cookbook"), code=303)
 
 
