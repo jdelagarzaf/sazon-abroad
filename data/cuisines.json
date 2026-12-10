@@ -1,17 +1,23 @@
 {
-  "china": {
-    "title": "Cocina china",
-    "dish": "Mapo tofu",
-    "query": "Chinese",
-    "photo": "cuisines/china.jpg",
-    "source": "https://commons.wikimedia.org/wiki/File:Authentic_Mapo_Tofu.jpg",
-    "author": "Sichuanfoodlover",
-    "license": "CC BY-SA 4.0",
-    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  "mexico": {
+    "title": "Cocina mexicana",
+    "country": "MX",
+    "dish": "Tacos al pastor",
+    "intro": "Maíz, chiles y salsas se encuentran en platos muy distintos, desde unos chilaquiles hasta un mole poblano.",
+    "other_dishes": ["Chilaquiles", "Mole poblano"],
+    "query": "Mexican",
+    "photo": "cuisines/mexico.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tacos_al_pastor.jpg",
+    "author": "T.Tseng",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/"
   },
   "italy": {
     "title": "Cocina italiana",
+    "country": "IT",
     "dish": "Pizza Margherita",
+    "intro": "Pizza, risotto y pasta cuentan historias de distintas regiones, con recetas que dan protagonismo a pocos ingredientes.",
+    "other_dishes": ["Risotto alla milanese", "Pasta alla carbonara"],
     "query": "Italian",
     "photo": "cuisines/italy.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:Pizza_Margherita_stu_spivack.jpg",
@@ -19,9 +25,25 @@
     "license": "CC BY-SA 2.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
   },
+  "china": {
+    "title": "Cocina china",
+    "country": "CN",
+    "dish": "Mapo tofu",
+    "intro": "De los sabores intensos de Sichuan a las masas rellenas del norte, cada región tiene su propia mesa.",
+    "other_dishes": ["Jiaozi", "Hong shao rou"],
+    "query": "Chinese",
+    "photo": "cuisines/china.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Authentic_Mapo_Tofu.jpg",
+    "author": "Sichuanfoodlover",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
   "spain": {
     "title": "Cocina española",
+    "country": "ES",
     "dish": "Paella valenciana",
+    "intro": "Arroces valencianos, sopas frías andaluzas y tortillas para compartir son tres maneras de empezar.",
+    "other_dishes": ["Gazpacho", "Tortilla de patatas"],
     "query": "Spanish",
     "photo": "cuisines/spain.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:Paella_Valenciana.jpg",
@@ -31,7 +53,10 @@
   },
   "brazil": {
     "title": "Cocina brasileña",
+    "country": "BR",
     "dish": "Feijoada",
+    "intro": "Prueba los guisos de frijoles, una moqueca de la costa o el pão de queijo de Minas Gerais.",
+    "other_dishes": ["Moqueca", "Pão de queijo"],
     "query": "Brazilian",
     "photo": "cuisines/brazil.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:Feijoada_completa.jpg",
@@ -41,22 +66,15 @@
   },
   "japan": {
     "title": "Cocina japonesa",
+    "country": "JP",
     "dish": "Nigiri",
+    "intro": "Del arroz de sushi a la plancha del okonomiyaki y el crujiente del karaage, la técnica cambia en cada plato.",
+    "other_dishes": ["Okonomiyaki", "Karaage"],
     "query": "Japanese",
     "photo": "cuisines/japan.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:Salmon_nigiri_sushi.jpg",
     "author": "Alpha",
     "license": "CC BY-SA 2.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
-  },
-  "mexico": {
-    "title": "Cocina mexicana",
-    "dish": "Tacos al pastor",
-    "query": "Mexican",
-    "photo": "cuisines/mexico.jpg",
-    "source": "https://commons.wikimedia.org/wiki/File:Tacos_al_pastor.jpg",
-    "author": "T.Tseng",
-    "license": "CC BY 2.0",
-    "license_url": "https://creativecommons.org/licenses/by/2.0/"
   }
 }

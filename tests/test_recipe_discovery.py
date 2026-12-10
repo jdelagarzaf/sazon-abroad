@@ -64,7 +64,7 @@ class RecipeDiscoveryTests(unittest.TestCase):
             web_search.assert_not_called()
         self.assertIn("Cocinas del mundo", explore)
         self.assertIn('data-cuisine="china"', explore)
-        self.assertIn('src="/static/editorial/cuisines.jpg"', explore)
+        self.assertIn('src="/static/cuisines/mexico.jpg"', explore)
         self.assertIn('cuisine=brazil', explore)
         self.assertNotIn("Bibimbap", explore)
         self.assertNotIn("Recetas guardadas", library)
@@ -242,6 +242,11 @@ class RecipeDiscoveryTests(unittest.TestCase):
         with patch.dict("os.environ", {"TAVILY_API_KEY": "fixture-key"}), \
                 patch("store_search.TavilySearch.search", return_value=hits) as provider, \
                 patch("web_recipe.fetch_html", side_effect=lambda url, **_: pages[url]) as fetch:
+            postcard = self.client.get("/busqueda?mode=recipes&cuisine=china&browse=1").get_data(as_text=True)
+            provider.assert_not_called()
+            self.assertIn('data-cuisine="china"', postcard)
+            self.assertIn('q=Jiaozi', postcard)
+            self.assertNotIn('id="recetas-web"', postcard)
             page = self.client.get("/busqueda?mode=recipes&cuisine=china").get_data(as_text=True)
         provider.assert_called_once_with("Mapo tofu Chinese recipe", commercial=False)
         self.assertIn(">Mapo tofu</h3>", page)

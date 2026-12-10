@@ -187,7 +187,8 @@ def find():
     cuisine_key = request.args.get("cuisine", "")
     cuisine = CUISINES.get(cuisine_key)
     dish_query, constraint = split_recipe_query(query, values)
-    web_query = f"{dish_query or cuisine['dish']} {cuisine['query']} recipe" if cuisine else dish_query
+    browsing_box = request.args.get("browse") == "1" and not query
+    web_query = f"{dish_query or cuisine['dish']} {cuisine['query']} recipe" if cuisine and not browsing_box else dish_query
     web_requested = bool(web_query)
     web_recipes, web_error, saved_count = [], None, 0
     if web_requested:
@@ -205,7 +206,8 @@ def find():
             web_error = str(error)
     return render_template(
         "find.html", query=query, values=values, mode=mode, web_requested=web_requested, cuisine=cuisine,
-        cuisine_key=cuisine_key, cuisines=CUISINES, web_recipes=web_recipes, web_error=web_error,
+        cuisine_key=cuisine_key, cuisines=CUISINES, box_cuisine=cuisine_key if cuisine else next(iter(CUISINES)),
+        show_recipe_box=not web_requested or bool(cuisine and not query), web_recipes=web_recipes, web_error=web_error,
         saved_count=saved_count, dish_query=dish_query, constraint=constraint,
     )
 

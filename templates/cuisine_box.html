@@ -1,0 +1,57 @@
+<section class="cuisine-section recipe-box-section" aria-labelledby="cuisines-heading" data-recipe-box>
+  <div class="recipe-box-heading">
+    <h2 id="cuisines-heading">{{ _("Cocinas del mundo") }}</h2>
+    <div class="recipe-box-controls" hidden>
+      <button class="recipe-box-shuffle" type="button" data-box-shuffle>{{ _("Sorpréndeme") }}</button>
+      <button class="recipe-box-arrow" type="button" data-box-step="-1" aria-label="{{ _('Anterior') }}" title="{{ _('Anterior') }}">←</button>
+      <button class="recipe-box-arrow" type="button" data-box-step="1" aria-label="{{ _('Siguiente') }}" title="{{ _('Siguiente') }}">→</button>
+    </div>
+  </div>
+  <div class="recipe-box">
+    <nav class="recipe-box-tabs" aria-label="{{ _('Elegir una cocina') }}">
+      {% for key, entry in cuisines.items() %}
+        <a class="recipe-box-tab" data-box-tab="{{ key }}" data-cuisine="{{ key }}"
+           href="{{ url_for('find', mode='recipes', cuisine=key, browse=1, _anchor='cuisines-heading') }}"
+           {% if key == box_cuisine %}aria-current="true"{% endif %}>{{ country_name(entry.country) }}</a>
+      {% endfor %}
+    </nav>
+    <div class="recipe-box-cards" data-box-cards>
+      {% for key, entry in cuisines.items() %}
+      <article class="cuisine-postcard" data-box-card="{{ key }}" aria-labelledby="cuisine-title-{{ key }}"{% if key != box_cuisine %} hidden{% endif %}>
+        <figure class="cuisine-postcard-photo">
+          <img src="{{ url_for('static', filename=entry.photo) }}" alt="{{ entry.dish }}"
+               decoding="async" {% if key != box_cuisine %}loading="lazy"{% endif %} draggable="false">
+          <figcaption>{{ entry.dish }}</figcaption>
+        </figure>
+        <div class="cuisine-postcard-copy">
+          <h3 id="cuisine-title-{{ key }}">{{ _(entry.title) }}</h3>
+          <p>{{ _(entry.intro) }}</p>
+          <div class="cuisine-postcard-dishes">
+            <h4>{{ _("Platos para probar") }}</h4>
+            <ul>
+              {% for dish in [entry.dish] + entry.other_dishes %}
+                <li><a href="{{ url_for('find', mode='recipes', cuisine=key, q=dish, _anchor='recetas-web') }}">{{ dish }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <a class="cuisine-postcard-action" href="{{ url_for('find', mode='recipes', cuisine=key, _anchor='recetas-web') }}">
+            {{ _("Explorar recetas") }} <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="recipe-box-front" aria-hidden="true"></div>
+  </div>
+  <p class="sr-only" data-box-status role="status"></p>
+  <details class="recipe-box-credits">
+    <summary>{{ _("Créditos de las fotos") }}</summary>
+    <p>{{ _("Fotos recortadas y ajustadas para las postales.") }}</p>
+    <ul>
+      {% for entry in cuisines.values() %}
+        <li><a href="{{ entry.source }}" rel="noopener noreferrer" target="_blank">{{ entry.dish }} · {{ entry.author }}</a>
+          <a href="{{ entry.license_url }}" rel="noopener noreferrer" target="_blank">{{ entry.license }}</a></li>
+      {% endfor %}
+    </ul>
+  </details>
+</section>
