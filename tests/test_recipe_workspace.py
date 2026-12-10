@@ -202,7 +202,7 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(current["steps"], draft["steps"])
         page = self.client.get(self.url).get_data(as_text=True)
         self.assertNotIn("<h3>Cambios para cocinar", page)
-        self.assertIn('class="recipe-note-panel"', page)
+        self.assertIn('class="essential-note ingredient-card-note"', page)
         self.assertIn("Ajusta el tiempo.", page)
         self.assertIn("Sabor distinto.", page)
 
@@ -223,12 +223,13 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
-    def test_compact_table_and_always_visible_steps(self):
+    def test_ingredient_cards_and_always_visible_steps(self):
         self.create()
         html = self.client.get(self.url).get_data(as_text=True)
         visible = html.split('<dialog', 1)[0]
         self.assertIn('aria-label="Ingredientes y propuestas"', visible)
-        self.assertIn('Producto / original</th>', visible)
+        self.assertIn('class="ingredient-card"', visible)
+        self.assertNotIn('<table', visible)
         self.assertIn('Cuece el colinabo.', visible)
         self.assertNotIn('name="name"', visible)
         self.assertNotIn('Guardar cambios', html)
@@ -238,6 +239,19 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertNotIn('Generar solo este', html)
         self.assertNotIn('Tu lista de compra', html)
         self.assertNotIn('Búsqueda manual de apoyo', html)
+
+    def test_serving_changes_scale_original_and_selected_quantities(self):
+        draft = self.create()
+        draft["source_yield"] = "4 servings"
+        draft["rows"][0].update(selected_name="sedano rapa", selected_amount="1/2–1 kg")
+        DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
+        response = self.client.post(self.url, data={"csrf": self.csrf, "revision": self.get()["revision"],
+            "action": "servings", "servings": "8"})
+        self.assertEqual(response.status_code, 303)
+        draft = self.get()
+        self.assertEqual(draft["servings"], 8)
+        self.assertEqual(draft["rows"][0]["amount"], "400 g")
+        self.assertEqual(draft["rows"][0]["selected_amount"], "1–2 kg")
 
     def test_modal_add_edit_remove_and_invalid_input(self):
         draft = self.create()
@@ -323,11 +337,11 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(current["rows"][0]["selected_amount"], "120 g")
         self.assertEqual(current["rows"][1], draft["rows"][1])
         html = self.client.get(self.url).get_data(as_text=True)
-        table_row = html.split('id="ingrediente-' + row["id"] + '"', 1)[1].split('</tr>', 1)[0]
-        self.assertEqual(table_row.count("120 g"), 1)
-        self.assertNotIn("200 g", table_row)
-        self.assertIn('search?q=sedano+rapa', table_row)
-        self.assertLess(table_row.index('>sedano rapa</a>'), table_row.index('>colinabo</span>'))
+        card = html.split('id="ingrediente-' + row["id"] + '"', 1)[1].split('</li>', 1)[0]
+        self.assertEqual(card.count("120 g"), 1)
+        self.assertIn("Original · 200 g", card)
+        self.assertIn('search?q=sedano+rapa', card)
+        self.assertLess(card.index('>colinabo</h3>'), card.index('>sedano rapa</p>'))
 
     def test_row_reload_failure_keeps_previous_choice_and_quantity(self):
         draft = self.create()

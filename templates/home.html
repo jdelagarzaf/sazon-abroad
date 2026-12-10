@@ -1,62 +1,62 @@
 {% extends 'base.html' %}
-{% from 'components.html' import search_hero_media, search_form, search_examples %}
-{% from 'recipe_cards.html' import recipe_card %}
+{% from 'components.html' import compact_search_fields %}
+{% from 'recipe_cards.html' import recipe_grid, featured_grid %}
 {% block content %}
-<section class="card search-hero home-hero flex items-center p-6 sm:p-9">
-  {{ search_hero_media() }}
-  <div class="search-hero-content w-full space-y-5">
-    <h1>{{ _("Cocina como en casa") }}</h1>
-    <p class="max-w-xl text-lg">{{ _("Encuentra ingredientes donde compras y guarda recetas de cualquier cocina.") }}</p>
-    {{ search_form() }}
-    {{ search_examples() }}
+<section class="home-welcome">
+  <div class="home-welcome-copy">
+    <p class="home-route">{{ country_flags.get(values.origin_country, '') }} {{ _(values.origin_country) }} <span aria-hidden="true">→</span> {{ country_flags.get(values.destination_country, '') }} {{ _(values.destination_country) }}</p>
+    <h1>{{ _("¿Qué se te antoja hoy?") }}</h1>
+    <p class="home-intro">{{ _("Tus sabores favoritos, con ingredientes que puedes encontrar cerca de ti.") }}</p>
+    <form method="get" action="{{ url_for('find') }}" role="search">
+      <input type="hidden" name="mode" value="auto">
+      {{ compact_search_fields(placeholder=_('Plato o ingrediente'), maxlength=500) }}
+    </form>
+    <ul class="home-quick-search" aria-label="{{ _('Búsquedas de ejemplo') }}">
+      {% set examples = [('Chilaquiles', 'recipes'), ('Tacos', 'recipes'), ('Chile poblano', 'ingredients'), ('Masa harina', 'ingredients')] if values.origin_country == 'México' else [('Arroz', 'recipes'), ('Ajo', 'ingredients'), ('Tofu', 'products')] %}
+      {% for query, mode in examples %}<li><a href="{{ url_for('find', q=query, mode=mode) }}">{{ _(query) }}</a></li>{% endfor %}
+    </ul>
   </div>
+  <div class="home-welcome-photo" aria-hidden="true"><img src="{{ url_for('static', filename='inicio-fondo.png') }}" alt="" fetchpriority="high"></div>
 </section>
-<section aria-label="{{ _("Qué puedes encontrar") }}" class="mt-8 grid gap-3 sm:grid-cols-3">
+<nav class="home-shortcuts" aria-label="{{ _('Qué puedes encontrar') }}">
   {% set features = [
-    (_('Equivalencias'), _('Encuentra nombres locales y sustitutos para tus ingredientes.'), 'equivalencias', 'M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4'),
-    (_('Recetas'), _('Guarda tus platos favoritos y adapta sus ingredientes a lo que encuentres cerca.'), 'recetas', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
-    (_('Supermercados'), _('Busca los ingredientes de tu carrito en tiendas de tu zona.'), 'supermercados', 'M2 3h3l3 12h11l3-8H6m4 12h.01m7 0h.01M9 19a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm7 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z'),
+    (_('Buscar una receta'), _('Platos que te recuerdan a casa'), url_for('find', mode='recipes'), 'recipe', 'M7 14a4 4 0 1 1 1-7 4 4 0 0 1 8 0 4 4 0 1 1 1 7v6H7zm0 3h10'),
+    (_('Buscar un ingrediente'), _('Nombres locales y sustitutos'), url_for('find', mode='ingredients'), 'ingredient', 'M19 4c-8 0-13 3-13 9a5 5 0 0 0 5 5c6 0 9-5 8-14ZM4 20l9-9'),
+    (_('Planear mi compra'), _('Productos y tiendas cerca de ti'), url_for('workspace.cart'), 'shopping', 'M3 3h2l3 12h10l3-8H6m3 13h.01m9 0h.01'),
   ] %}
-  {% for title, description, kind, icon in features %}
-    <article class="home-feature home-feature--{{ kind }} space-y-3 rounded-2xl p-4">
-      <div class="flex items-center gap-2">
-        <span class="home-feature-icon grid size-10 shrink-0 place-items-center rounded-lg text-white">
-          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icon }}"/></svg>
-        </span>
-        <h2 class="text-lg leading-tight sm:text-xl">{{ title }}</h2>
-      </div>
-      <p class="text-sm text-ink">{{ description }}</p>
-    </article>
+  {% for title, description, href, kind, icon in features %}
+    <a class="home-shortcut home-shortcut--{{ kind }}" href="{{ href }}">
+      <span class="home-shortcut-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icon }}"/></svg></span>
+      <span><strong>{{ title }}</strong><small>{{ description }}</small></span>
+      <span class="home-shortcut-arrow" aria-hidden="true">↗</span>
+    </a>
   {% endfor %}
+</nav>
+{% if featured %}
+<section class="home-section" aria-labelledby="home-featured-heading">
+  <div class="section-title"><h2 id="home-featured-heading">{{ _("Un sabor de {country}", country=_(values.origin_country)) }}</h2><a class="text-link" href="{{ url_for('find', mode='recipes') }}">{{ _("Explorar todo") }} <span aria-hidden="true">→</span></a></div>
+  {{ featured_grid(featured) }}
 </section>
-<section id="recetas-guardadas" class="mt-10 space-y-4" aria-labelledby="home-recipes-heading">
-  <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 id="home-recipes-heading">{{ _("Recetas guardadas") }}</h2>
-    {% if recipes %}<a class="text-link" href="{{ url_for('find', _anchor='recetas-guardadas') }}">{{ _("Ver todas") }}</a>{% endif %}
-  </div>
+{% endif %}
+<section class="home-trip">
+  <div><h2>{{ _("Tu próxima compra") }}</h2>
+  <p>{{ _("{count} productos en tu lista", count=shopping_count) if shopping_count else _("Añade los ingredientes de una receta para empezar.") }}</p></div>
+  <a class="button button-secondary" href="{{ url_for('workspace.cart') }}">{{ _("Ver lista de compra") }} <span aria-hidden="true">→</span></a>
+</section>
+{% if recent %}
+<section class="home-section" aria-labelledby="home-recent-heading">
+  <div class="section-title"><h2 id="home-recent-heading">{{ _("Vistas recientemente") }}</h2></div>
+  {{ recipe_grid(recent, saved=true, prefix='recent-') }}
+</section>
+{% endif %}
+<section id="recetas-guardadas" class="home-section" aria-labelledby="home-recipes-heading">
+  <div class="section-title"><h2 id="home-recipes-heading">{{ _("Mi recetario") }}</h2><a class="text-link" href="{{ url_for('cookbook') }}">{{ _("Ver todas") }} <span aria-hidden="true">→</span></a></div>
   {% if recipes %}
-    <div class="relative">
-      <ul id="home-recipes" class="recipe-strip" aria-labelledby="home-recipes-heading" tabindex="0">
-        {% for recipe in recipes %}
-          <li class="min-w-0 snap-start">
-            {{ recipe_card(recipe, saved=true) }}
-          </li>
-        {% endfor %}
-      </ul>
-      {% for direction, label in [('previous', _('Ver recetas anteriores')), ('next', _('Ver más recetas'))] %}
-        <button id="home-recipes-{{ direction }}" type="button" aria-label="{{ label }}" aria-controls="home-recipes" hidden
-                class="{{ 'left-2' if direction == 'previous' else 'right-2' }} absolute top-1/2 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-brand text-white shadow-md hover:bg-brand-dark">
-          <svg aria-hidden="true" class="size-5 {{ 'rotate-180' if direction == 'previous' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 12h15m-6-6 6 6-6 6"/>
-          </svg>
-        </button>
-      {% endfor %}
-    </div>
-    <script src="{{ url_for('static', filename='recipe-strip.js') }}" defer></script>
+    {{ recipe_grid(recipes, saved=true) }}
   {% else %}
     <div class="notice flex flex-wrap items-center justify-between gap-3">
-      <p>{{ _("Busca un plato y pulsa «Guardar y adaptar» para tenerlo a mano aquí.") }}</p>
-      <a class="text-link" href="{{ url_for('find') }}">{{ _("Buscar recetas") }}</a>
+      <p>{{ _("Guarda una receta que quieras volver a cocinar.") }}</p>
+      <a class="text-link" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
     </div>
   {% endif %}
 </section>

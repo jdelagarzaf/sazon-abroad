@@ -12,17 +12,17 @@ python -m venv .venv
 .\.venv\Scripts\python -m flask --app app run --debug
 ```
 
-En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. En **Search** puedes buscar recetas o consultar nombres locales y sustitutos con **Find ingredients**.
+En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. En **Explore** puedes buscar recetas, ingredientes o productos.
 
 ## Adaptación con IA local
 
-En **Search**, escribe el ingrediente y elige **Find ingredients**. La app consulta fuentes web y Ollama propone nombres locales o sustitutos. **Advanced search** permite añadir el uso, la presentación y las restricciones. El trayecto y los idiomas se configuran en **Settings**. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
+En **Explore → Ingredients**, escribe el ingrediente y pulsa **Find ingredients**. La app consulta fuentes web y Ollama propone nombres locales o sustitutos. **Advanced search** permite añadir el uso, la presentación y las restricciones. Puedes cambiar de país y ciudad desde el selector de ubicación. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
 
 Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental y la evaluación histórica siguen disponibles.
 
 ## Recetas propias y tiendas
 
-En **Search & recipes**, abre una tarjeta de **Saved recipes** para revisar cantidades, consultar nombres locales y sustituciones con IA, o preparar una lista de compra. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
+En **My cookbook**, abre una receta guardada para ajustar las porciones, consultar nombres locales y sustituciones o añadir productos a **Shopping list**. También puedes importar un enlace o pegar una receta. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
 
 Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Los títulos y los nombres de los ingredientes se conservan. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En el carrito puedes elegir comercios del catálogo italiano o introducir dominios de comercios de otros países.
 
@@ -85,7 +85,7 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 
 El buscador de **Inicio** consulta tus recetas guardadas. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Puedes revisar las propuestas, ajustar cantidades y añadir los productos al carrito para buscar tiendas. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **Saved recipes** en **Search & recipes** y en Inicio abren la copia editable.
+En un resultado web, pulsa el marcador **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **My cookbook** y de Inicio abren la copia editable.
 
 ## Evaluación histórica
 

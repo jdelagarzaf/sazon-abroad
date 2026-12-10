@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'recipe_cards.html' import recipe_grid %}
+{% block title %}{{ _("Mi recetario") }} · Sazón Abroad{% endblock %}
+{% block content %}
+<header class="section-title page-heading">
+  <div><h1>{{ _("Mi recetario") }}</h1><p>{{ _("Tus recetas favoritas y las que preparas a tu manera.") }}</p></div>
+  <a class="button" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
+</header>
+<section class="home-section" aria-labelledby="saved-recipes-heading">
+  <h2 id="saved-recipes-heading">{{ _("Recetas guardadas") }}</h2>
+  {% if recipes %}{{ recipe_grid(recipes, saved=true) }}
+  {% else %}<div class="notice"><a class="text-link" href="{{ url_for('find', mode='recipes') }}">{{ _("Explorar recetas") }} →</a></div>{% endif %}
+</section>
+{% if drafts %}
+<section class="home-section" aria-labelledby="drafts-heading">
+  <h2 id="drafts-heading">{{ _("Mis recetas") }}</h2>
+  <ul class="draft-grid">{% for draft in drafts %}<li><a href="{{ url_for('workspace.edit', draft_id=draft.id) }}">{{ draft.title }} <span aria-hidden="true">→</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% from 'components.html' import source_list %}
+{% block title %}{{ recipe.title }} · Sazón Abroad{% endblock %}
+{% block content %}
+<a class="text-link" href="{{ url_for('find', mode='recipes') }}">← {{ _("Explorar") }}</a>
+<header class="recipe-overview mt-5">
+  <div class="space-y-3">
+    <p class="recipe-kicker">🇲🇽 {{ _("Cocina mexicana") }}</p>
+    <h1>{{ recipe.title }}</h1>
+    <p>{{ recipe.description }}</p>
+    <p class="text-muted">{{ recipe.minutes }} min · {{ _("{count} porciones", count=recipe.servings) }}</p>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="button" type="submit">{{ _("Guardar y adaptar") }}</button></form>
+  </div>
+  <figure><img class="recipe-overview-photo" src="{{ recipe.photo.thumbnail }}" alt="{{ recipe.photo.alt }}"><figcaption class="text-xs text-muted mt-2"><a class="text-link" href="{{ recipe.photo.source }}">{{ recipe.photo.author }} · {{ recipe.photo.license }}</a></figcaption></figure>
+</header>
+<div class="recipe-cooking-layout mt-8">
+  <section class="space-y-4" aria-labelledby="featured-ingredients">
+    <h2 id="featured-ingredients">{{ _("Ingredientes") }}</h2>
+    <ul class="ingredient-grid">{% for row in rows %}<li class="ingredient-card">
+      <div class="ingredient-card-heading"><h3>{{ row.name }}</h3><span>{{ row.amount }}</span></div>
+      {% if context.target_language == 'it' and row.italian %}<p class="text-muted">{{ row.italian }}</p>{% endif %}
+      {% if context.target_language == 'it' and row.choices %}<p class="match-chip match-substitute">{{ _("Hay sustituciones sugeridas") }}</p>{% endif %}
+    </li>{% endfor %}</ul>
+  </section>
+  <section class="recipe-directions" aria-labelledby="featured-steps">
+    <h2 id="featured-steps">{{ _("Preparación") }}</h2>
+    <ol class="recipe-steps mt-4">{% for step in steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    <details class="mt-4"><summary>{{ _("Fuentes") }}</summary>{{ source_list(recipe.sources, sources) }}</details>
+  </section>
+</div>
+{% endblock %}

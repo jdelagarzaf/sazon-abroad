@@ -199,6 +199,19 @@ class MinimumStorePlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             purchase_plan(shopping, stored, RETAILERS, {"riso": "lidl"})
 
+    def test_price_preferences_respect_store_count_and_leave_unknown_prices_unranked(self):
+        shopping, stored = fixture({"latte": ["esselunga", "penny"], "riso": ["esselunga", "penny"]})
+        totals = {("latte", "esselunga"): 100, ("latte", "penny"): 150, ("riso", "esselunga"): 400, ("riso", "penny"): 150}
+        def cost(name, hit):
+            return totals.get((name, hit["retailer_id"]))
+        lowest = purchase_plan(shopping, stored, RETAILERS, strategy="lowest", price_for=cost)
+        balanced = purchase_plan(shopping, stored, RETAILERS, strategy="balanced", price_for=cost)
+        self.assertEqual(lowest["assignments"], {"latte": "esselunga", "riso": "penny"})
+        self.assertEqual(balanced["assignments"], {"latte": "penny", "riso": "penny"})
+        totals.pop(("latte", "penny"))
+        balanced = purchase_plan(shopping, stored, RETAILERS, strategy="balanced", price_for=cost)
+        self.assertEqual(balanced["assignments"], {"latte": "esselunga", "riso": "esselunga"})
+
     def test_old_unfiltered_results_are_rechecked_before_planning(self):
         shopping, stored = fixture({"latte": ["esselunga"]})
         stored["searches"][0]["results"][0]["url"] = "https://reddit.com/p/latte/12345678"

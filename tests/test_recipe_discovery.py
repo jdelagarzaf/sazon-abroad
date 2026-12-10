@@ -347,8 +347,8 @@ class RecipeDiscoveryTests(unittest.TestCase):
         with patch("app.search_web_recipes", side_effect=StoreSearchError("Tavily no está disponible.")):
             page = self.client.get("/busqueda?q=jitomate").get_data(as_text=True)
         self.assertIn("Tavily no está disponible.", page)
-        self.assertNotIn("Guacamole con jitomate", page)
-        self.assertIn("Buscar ingredientes", page)
+        self.assertIn("Guacamole con jitomate", page)
+        self.assertIn('href="/busqueda?mode=ingredients', page)
         self.assertIn("Buscar recetas en Google", page)
 
     def test_thumbnail_uses_signed_recipe_url_and_original_image(self):

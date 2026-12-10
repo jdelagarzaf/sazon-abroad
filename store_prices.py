@@ -244,6 +244,20 @@ def pack_quantity(name):
     return None
 
 
+def package_count(amount, product_name):
+    requested, pack = quantity(amount), pack_quantity(product_name)
+    if requested and pack and requested[1] == pack[1]:
+        return ceil(requested[0] / pack[0])
+    return None
+
+
+def published_package_total(item, hit, quotes, now):
+    quote = current_quote(quotes.get(price_target(hit)), now)
+    if quote and "cents" in quote and (packages := package_count(item["amount"], quote["product_name"])):
+        return packages * quote["cents"]
+    return None
+
+
 def estimates(plan, quotes, shopping=None, sources=None):
     now = datetime.now(timezone.utc)
     rows, subtotals = {}, {}
@@ -261,10 +275,8 @@ def estimates(plan, quotes, shopping=None, sources=None):
                 continue
             line = rows[name] = {**quote, "url": hit["url"], "retailer_name": hit.get("retailer_name"),
                                  "reference": hit.get("retailer_id") != store}
-            requested = quantity(item["amount"])
-            pack = pack_quantity(quote["product_name"])
-            if requested and pack and requested[1] == pack[1]:
-                packages = ceil(requested[0] / pack[0])
+            packages = package_count(item["amount"], quote["product_name"])
+            if packages:
                 line.update(packages=packages, subtotal=packages * quote["cents"])
                 subtotal += line["subtotal"]
                 if store and not line["reference"]:

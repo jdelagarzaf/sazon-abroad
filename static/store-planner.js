@@ -12,4 +12,19 @@
       } catch (_) { /* Checking still works for this page. */ }
     });
   });
+  const currency = new Intl.NumberFormat(document.documentElement.lang, {style: 'currency', currency: 'EUR'});
+  document.querySelectorAll('[data-store-checklist]').forEach(store => {
+    const items = [...store.querySelectorAll('[data-purchase-check]')];
+    const count = store.querySelector('[data-store-collected]');
+    const progress = store.querySelector('[data-store-progress]');
+    const total = store.querySelector('[data-store-total]');
+    const update = () => {
+      const collected = items.filter(input => input.checked);
+      count.textContent = collected.length;
+      progress.value = collected.length;
+      if (total) total.textContent = currency.format(collected.reduce((sum, input) => sum + Number(input.dataset.packageCost), 0) / 100);
+    };
+    update();
+    store.addEventListener('change', update);
+  });
 })();

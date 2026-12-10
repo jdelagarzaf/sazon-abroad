@@ -31,6 +31,7 @@ AMOUNT = rf"{NUMBER}(?:\s*(?:[–-]|\b(?:a|o|to|or)\b)\s*{NUMBER})?"
 LINE = re.compile(rf"^({AMOUNT})(?:\s+([^\s]+))?\s+(.+)$", re.I)
 LINE_END = re.compile(rf"^(.+?)[\s,:]+({AMOUNT})\s*([^\s]+)$", re.I)
 NAMED_COUNT = re.compile(rf"^([^:]+):\s*({AMOUNT})$", re.I)
+SERVINGS = re.compile(r"\s*(\d{1,2})(?:\s+(?:servings?|porciones?|raciones?|personas?|persone|porzioni?|people))?\s*", re.I)
 INGREDIENT_UNITS = UNITS.keys() | {
     "diente", "dientes", "rodaja", "rodajas", "pizca", "pizcas", "manojo", "manojos",
     "lata", "latas", "hoja", "hojas", "grano", "granos", "rama", "ramas",
@@ -109,8 +110,44 @@ def quantity(amount):
         return None
 
 
+def serving_count(value):
+    match = SERVINGS.fullmatch(str(value or ""))
+    return int(match[1]) if match and 1 <= int(match[1]) <= 64 else None
+
+
+def scale_amount(amount, ratio):
+    match = re.fullmatch(rf"({NUMBER})(?:(\s*(?:[–-]|\b(?:a|o|to|or)\b)\s*)({NUMBER}))?(\s+.*)?", amount)
+    if not match:
+        return amount
+    def scale(number):
+        number = {"½": "1/2", "¼": "1/4", "¾": "3/4"}.get(number, number)
+        return str(sum((Fraction(part.replace(",", ".")) for part in number.split()), Fraction()) * ratio)
+    try:
+        start, separator, end, suffix = match.groups()
+        return scale(start) + (separator + scale(end) if end else "") + (suffix or "")
+    except (ValueError, ZeroDivisionError):
+        return amount
+
+
+def adjust_servings(draft, servings):
+    if not servings:
+        raise ValueError("Indica entre 1 y 64 porciones.")
+    previous = draft.get("servings") or serving_count(draft.get("source_yield"))
+    draft.setdefault("original_servings", previous or servings)
+    if previous and servings != previous:
+        ratio = Fraction(servings, previous)
+        for row in draft["rows"]:
+            for key in ("amount", "selected_amount"):
+                if row.get(key):
+                    row[key] = scale_amount(row[key], ratio)
+            for option in (row.get("adaptation") or {}).get("result", {}).get("alternatives", []):
+                if option.get("amount"):
+                    option["amount"] = scale_amount(option["amount"], ratio)
+    draft["servings"] = servings
+
+
 def ingredient_notes(row):
-    """Essential notes shared by the ingredient tooltip and consolidated purchases."""
+    """Essential notes shared by ingredient cards and consolidated purchases."""
     notes = []
     if row.get("selected_name"):
         alternatives = (row.get("adaptation") or {}).get("result", {}).get("alternatives", [])
@@ -195,9 +232,16 @@ class DraftStore:
             row = db.execute(f"SELECT data FROM {self.table} WHERE id=? AND owner=?", (draft_id, owner)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def list(self, owner):
+    def web_drafts(self, owner):
         with self.connect() as db:
-            rows = db.execute(f"SELECT data FROM {self.table} WHERE owner=? ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
+            rows = db.execute(f"SELECT id,data FROM {self.table} WHERE owner=? AND json_type(data, '$.source_web')='object'",
+                              (owner,)).fetchall()
+        return {draft_id: json.loads(data) for draft_id, data in rows}
+
+    def list(self, owner, *, local_only=False):
+        with self.connect() as db:
+            local = " AND json_type(data, '$.source_web') IS NULL" if local_only else ""
+            rows = db.execute(f"SELECT data FROM {self.table} WHERE owner=?{local} ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
         return [{"id": data["id"], "title": data["title"]} for (raw,) in rows if (data := json.loads(raw))]
 
     def save(self, owner, draft, revision):

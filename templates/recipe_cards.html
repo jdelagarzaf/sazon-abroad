@@ -1,47 +1,67 @@
 {% macro bookmark_button(recipe, saved) %}
 {% set action_label = _('Quitar de guardadas') if saved else _('Guardar y adaptar') %}
-<form action="{{ url_for('update_recipe_bookmark') }}" method="post">
+<form class="recipe-bookmark" action="{{ url_for('update_recipe_bookmark') }}" method="post">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <input type="hidden" name="key" value="{{ recipe.key }}">
   <input type="hidden" name="return_to" value="{{ request.full_path }}">
   {% if not saved %}<input type="hidden" name="token" value="{{ recipe.token }}">{% endif %}
   <button type="submit" class="bookmark-button{% if saved %} is-saved{% endif %}"
-          name="action" value="{{ 'remove' if saved else 'save' }}" aria-label="{{ action_label }} «{{ recipe.title }}»">
-    <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 24 24" fill="{{ 'currentColor' if saved else 'none' }}"
-         stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 4h12v17l-6-4-6 4z"/>
-    </svg>
-    {{ action_label }}
+          name="action" value="{{ 'remove' if saved else 'save' }}" aria-label="{{ action_label }} «{{ recipe.title }}»" title="{{ action_label }}">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="{{ 'currentColor' if saved else 'none' }}"
+         stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
   </button>
 </form>
 {% endmacro %}
 
-{% macro recipe_card(recipe, saved=false, heading='h3') %}
+{% macro recipe_card(recipe, saved=false, heading='h3', prefix='') %}
 {% set thumbnail = recipe_thumbnail_url(recipe) %}
 {% set target = url_for('workspace.web_bookmark', recipe_key=recipe.key) if saved else recipe.url %}
-<article id="receta-{{ recipe.key }}" class="card recipe-preview">
-  <a class="recipe-preview-link" href="{{ target }}" aria-labelledby="titulo-{{ recipe.key }}"
+<article id="{{ prefix }}receta-{{ recipe.key }}" class="card recipe-preview">
+  <a class="recipe-preview-link" href="{{ target }}" aria-labelledby="{{ prefix }}titulo-{{ recipe.key }}"
      {% if not saved %}target="_blank" rel="noopener noreferrer"{% endif %}>
     <div class="recipe-card-media">
       <img class="recipe-card-photo" src="{{ recipe.photo_url or thumbnail }}" alt="" loading="lazy"
            decoding="async" referrerpolicy="no-referrer" {% if recipe.photo_url %}data-fallback="{{ thumbnail }}"{% endif %}>
     </div>
-    <div class="space-y-2 px-4 py-3 wrap-anywhere">
-      <{{ heading }} id="titulo-{{ recipe.key }}" class="text-xl leading-tight">{{ recipe.title }}</{{ heading }}>
-      <p class="recipe-description text-sm">{{ recipe.cuisine ~ ' · ' if recipe.cuisine else '' }}{{ recipe.domain }}</p>
-      {% if not saved and recipe.description %}<p class="recipe-description line-clamp-2 text-sm">{{ recipe.description }}</p>{% endif %}
+    <div class="recipe-card-copy">
+      {% if recipe.cuisine %}<p class="recipe-kicker">{{ _(recipe.cuisine) }}</p>{% endif %}
+      <{{ heading }} id="{{ prefix }}titulo-{{ recipe.key }}">{{ recipe.title }}</{{ heading }}>
+      {% if recipe.minutes or recipe.servings %}<p class="recipe-description">{{ recipe.minutes ~ ' min' if recipe.minutes else '' }}{{ ' · ' if recipe.minutes and recipe.servings else '' }}{{ _('{count} porciones', count=recipe.servings) if recipe.servings else '' }}</p>{% endif %}
+      {% if recipe.local_matches %}<p class="match-chip match-direct">{{ _("{count} de {total} con equivalencia local", count=recipe.local_matches, total=recipe.total_ingredients) }}</p>
+      {% elif not saved and recipe.description %}<p class="recipe-description line-clamp-2">{{ recipe.description }}</p>{% endif %}
+      {% if recipe.substitutions %}<p class="recipe-description">{{ _("{count} sustituciones elegidas", count=recipe.substitutions) }}</p>{% endif %}
     </div>
   </a>
-  <div class="mt-auto border-t border-line px-2 py-1">
-    {{ bookmark_button(recipe, saved) }}
-  </div>
+  {{ bookmark_button(recipe, saved) }}
 </article>
 {% endmacro %}
 
-{% macro recipe_grid(recipes, saved=false, heading='h3') %}
-<ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+{% macro recipe_grid(recipes, saved=false, heading='h3', prefix='') %}
+<ul class="recipe-grid">
+  {% for recipe in recipes %}<li>{{ recipe_card(recipe, saved, heading, prefix) }}</li>{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro featured_grid(recipes) %}
+<ul class="recipe-grid">
   {% for recipe in recipes %}
-    <li class="min-w-0">{{ recipe_card(recipe, saved, heading) }}</li>
+  <li><article class="card recipe-preview">
+    <a class="recipe-preview-link" href="{{ url_for('workspace.featured_recipe', recipe_id=recipe.id) }}">
+      <div class="recipe-card-media"><img class="recipe-card-photo" src="{{ recipe.photo.thumbnail }}" alt="" loading="lazy" decoding="async"></div>
+      <div class="recipe-card-copy">
+        <p class="recipe-kicker">{{ _("Cocina mexicana") }}</p>
+        <h3>{{ recipe.title }}</h3>
+        <p class="recipe-description">{{ recipe.minutes }} min · {{ _("{count} porciones", count=recipe.servings) }}</p>
+        {% if recipe.local_matches %}<p class="match-chip match-direct">{{ _("{count} de {total} con equivalencia local", count=recipe.local_matches, total=recipe.total_ingredients) }}</p>{% endif %}
+      </div>
+    </a>
+    <form class="recipe-bookmark" method="post" action="{{ url_for('workspace.featured_recipe', recipe_id=recipe.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="bookmark-button" aria-label="{{ _('Guardar y adaptar') }} «{{ recipe.title }}»" title="{{ _('Guardar y adaptar') }}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+      </button>
+    </form>
+  </article></li>
   {% endfor %}
 </ul>
 {% endmacro %}

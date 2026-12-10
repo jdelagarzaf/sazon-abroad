@@ -4,12 +4,15 @@ from itertools import combinations
 
 from retailers import commercial_result, shopping_product
 
+STRATEGIES = {"fewest", "lowest", "balanced"}
+
 
 def product_key(name):
     return sha256(name.encode("utf-8")).hexdigest()[:16]
 
 
-def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", ignore_stale_pins=False):
+def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", ignore_stale_pins=False,
+                  strategy="fewest", price_for=None):
     pins = pins or {}
     products = {item["name"]: shopping_product(item, language) for item in shopping}
     requested = list(dict.fromkeys((stored or {}).get("requested", [])))
@@ -42,22 +45,35 @@ def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", igno
         eligible[name] = {store_id: candidates[name][store_id]}
     coverable = [name for name in requested if eligible[name]]
     ids = sorted({store_id for name in coverable for store_id in eligible[name]})
+    prices = {(name, sid): price_for(name, hit) for name in coverable for sid, hit in eligible[name].items()} if price_for else {}
+    if not any(price is not None for price in prices.values()):
+        strategy = "fewest"
+
+    def pick(name, combo):
+        def rank(sid):
+            price = prices.get((name, sid))
+            evidence = eligible[name][sid]["evidence_type"] != "product_page"
+            fallback = (evidence, sid not in preferred, sid)
+            return (price is None, price or 0, *fallback) if strategy != "fewest" and prices else fallback
+        return min((sid for sid in combo if sid in eligible[name]), key=rank)
+
     best = ()
     # Enumerate retailer combinations since the cart can have many more products.
-    for size in range(1, len(ids) + 1):
+    for size in range(1, len(ids) + 1) if strategy != "lowest" else ():
         choices = [combo for combo in combinations(ids, size) if all(set(combo) & eligible[name].keys() for name in coverable)]
         if choices:
             def score(combo):
                 weak = sum(not any(eligible[name][sid]["evidence_type"] == "product_page" for sid in combo if sid in eligible[name]) for name in coverable)
-                return weak, sum(sid not in preferred for sid in combo), combo
+                fallback = (weak, sum(sid not in preferred for sid in combo), combo)
+                if strategy == "balanced" and prices:
+                    totals = [prices.get((name, pick(name, combo))) for name in coverable]
+                    return sum(value is None for value in totals), sum(value or 0 for value in totals), *fallback
+                return fallback
             best = min(choices, key=score)
             break
-    assignments = {}
-    for name in coverable:
-        options = [sid for sid in best if sid in eligible[name]]
-        assignments[name] = min(options, key=lambda sid: (eligible[name][sid]["evidence_type"] != "product_page", sid not in preferred, sid))
+    assignments = {name: pick(name, best or ids) for name in coverable}
     groups = []
-    for sid in best:
+    for sid in sorted(set(assignments.values())):
         entries = [{**item, "hit": candidates[item["name"]][sid], "key": product_key(item["name"])} for item in shopping if assignments.get(item["name"]) == sid]
         if entries:
             groups.append({"store": stores[sid], "items": entries})

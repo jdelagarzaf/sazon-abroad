@@ -252,6 +252,10 @@ class CartTests(unittest.TestCase):
         self.assertIn('<strong>riso</strong>', checkout)
         self.assertNotIn('store-purchase-lists', page)
         self.assertNotIn('store-allocation-table', page)
+        in_store = self.client.get('/mi-carrito?mode=shop').get_data(as_text=True)
+        self.assertIn('Modo de compra', in_store)
+        self.assertEqual(in_store.count('data-purchase-check='), 2)
+        self.assertIn('1 producto sigue sin tienda asignada', in_store)
         with patch('recipe_routes.StoreSearchService.search') as lookup:
             self.assertEqual(self.post(action='store_plan', **{'pin_' + product_key('pecorino romano'): 'penny'}).status_code, 303)
             lookup.assert_not_called()

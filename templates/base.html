@@ -4,30 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Sazón Abroad{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Fraunces:opsz,wght@9..144,400..700&amp;display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="{{ url_for('static', filename='recipe-photos.js') }}" defer></script>
 </head>
-{% from 'navigation.html' import navigation %}
+{% from 'navigation.html' import navigation, location_selector with context %}
 <body class="site-layout">
-  <aside class="site-navigation desktop-sidebar px-4 py-7 text-white">
-    <a href="{{ url_for('home') }}" class="block rounded-lg px-3 font-display text-2xl font-semibold">Sazón Abroad</a>
-    <div class="desktop-nav-area mt-8">{{ navigation() }}</div>
-  </aside>
-  <header class="site-navigation mobile-navigation px-5 py-3 text-white">
-    <details>
-      <summary class="flex min-h-11 list-none items-center justify-between gap-3 rounded-lg text-white [&::-webkit-details-marker]:hidden">
-        <span class="font-display text-xl font-semibold">Sazón Abroad</span>
-        <span class="flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2">
-          <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-            <path d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
-          {{ _("Menú") }}
-        </span>
-      </summary>
-      <div class="mt-3">{{ navigation() }}</div>
-    </details>
+  <header class="site-navigation">
+    <a class="site-brand" href="{{ url_for('home') }}">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h16a8 8 0 0 1-16 0Zm4 7h8M9 10c-2-2 2-3 0-5m5 5c-2-2 2-3 0-5"/></svg>
+      <span>Sazón Abroad</span>
+    </a>
+    {{ location_selector() }}
+    {{ navigation() }}
   </header>
-  <main class="site-content mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
+  <main class="site-content mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-10">
     {% block content %}{% endblock %}
   </main>
 </body>

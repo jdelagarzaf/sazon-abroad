@@ -33,7 +33,8 @@ class SitePreferencesTests(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn('<html lang="en">', home)
         self.assertIn('href="/settings"', home)
-        self.assertIn("Saved recipes", home)
+        self.assertIn("My cookbook", home)
+        self.assertIn('href="/cookbook"', home)
         form = self.client.get("/settings").get_data(as_text=True)
         for language in ("English", "Español", "Italiano"):
             self.assertIn(language, form)
@@ -70,6 +71,18 @@ class SitePreferencesTests(unittest.TestCase):
         page = self.client.get("/settings").get_data(as_text=True)
         self.assertIn('name="city" value="Roma"', page)
         self.assertIn('<option value="fr" lang="fr" selected>', page)
+
+    def test_quick_location_preserves_language_and_returns_to_explore(self):
+        self.save_settings(language="it", city="Milano")
+        response = self.client.post("/location", data={
+            "csrf": self.session_value("recipe_csrf"), "location_origin_country": "Messico",
+            "location_destination_country": "Germania", "location_city": "Berlin",
+            "return_to": "/busqueda?mode=ingredients&q=Jitomate",
+        }, follow_redirects=True)
+        self.assertEqual(response.request.args["mode"], "ingredients")
+        self.assertIn("Berlin", response.get_data(as_text=True))
+        preferences = self.session_value("preferences")
+        self.assertEqual((preferences["language"], preferences["destination_country"]), ("it", "Alemania"))
 
     def test_bookmarked_recipe_and_cart_preserve_source_when_settings_change(self):
         self.save_settings()

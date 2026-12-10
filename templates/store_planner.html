@@ -1,19 +1,32 @@
 <section id="tiendas" class="space-y-4" aria-labelledby="stores-title">
-  <h2 id="stores-title">{{ _("¿Dónde comprar en") }} {{ draft.context.city }}?</h2>
-  <p class="text-sm text-muted">{{ _("Elige tus tiendas. Buscamos fichas de productos y agrupamos la compra para visitar menos cadenas.") }}</p>
-  <a class="text-link text-sm" href="{{ url_for('settings') }}">{{ _("Cambiar ubicación en Configuración") }}</a>
+  <h2 id="stores-title">{{ _("Organizar mi compra") }}</h2>
+
+
   {% if not search_configured %}<p class="essential-note">{{ _("Falta activar la clave. Consulta") }} <a class="underline" href="{{ url_for('workspace.search_help') }}">{{ _("cómo obtenerla y pegarla") }}</a>.</p>{% endif %}
   {% if draft.status != 'working' %}<form method="post" class="store-preferences space-y-5">{{ hidden(draft) }}<input type="hidden" name="action" value="stores"><input type="hidden" name="preferences_form" value="1">
-    <fieldset><legend class="font-semibold mb-3">{{ _("Tus tiendas preferidas") }}</legend>
+    <details class="store-extra-options" {% if not retailer_options %}open{% endif %}><summary>{{ _("Tus tiendas preferidas") }}</summary><fieldset aria-label="{{ _("Tus tiendas preferidas") }}">
       {% if retailer_options %}<div class="store-brand-grid">{% for retailer in retailer_options %}<label class="store-brand-choice"><input type="checkbox" name="retailers" value="{{ retailer.id }}" {% if retailer.id in store_preferences.ids %}checked{% endif %}><span class="store-brand-card">{% if retailer.logo %}<img src="{{ url_for('static',filename=retailer.logo) }}" alt="" width="64" height="52">{% endif %}<span>{{ retailer.name }}</span><span class="store-brand-check" aria-hidden="true">✓</span></span></label>{% endfor %}</div>{% else %}<p class="text-sm text-muted">{{ _("Añade los dominios de tus comercios para buscar en este país.") }}</p>{% endif %}
-    </fieldset>
+    </fieldset></details>
     <details class="store-extra-options" {% if not retailer_options %}open{% endif %}><summary>{{ _("Otras tiendas y opciones") }}</summary><div class="space-y-3 mt-3"><div><label for="custom-retailers">{{ _("Otros comercios (hasta 3 dominios)") }}</label><input id="custom-retailers" class="w-full" name="custom_retailers" value="{{ store_preferences.custom }}" maxlength="400" placeholder="tienda.it, mercado.it"></div><label class="store-check-label"><input type="checkbox" name="allow_other" value="1" {% if store_preferences.allow_other %}checked{% endif %}>{{ _("Buscar en otros supermercados y tiendas especializadas si hace falta") }}</label><p class="text-xs text-muted">{{ _("La cobertura de tu sucursal o código postal se comprueba en la tienda.") }}</p></div></details>
     {% if shopping %}<div class="cart-search-footer"><p class="text-sm text-muted">{{ _("Buscaremos los") }} {{ search_products|length }} {{ _("productos de tu carrito, sin repetir consultas por receta.") }}</p><button class="button">{{ _("Buscar dónde comprar todo") }}</button></div>{% else %}<p class="text-sm text-muted">{{ _("Añade productos desde tus recetas para organizar la compra.") }}</p>{% endif %}
-    <p class="text-xs text-muted">{{ _("El buscador recibe el nombre comercial y los dominios elegidos. Caché de 24 h · Límite diario de consultas nuevas.") }}</p>
+
   </form>{% endif %}
   {% if draft.status == 'working' and draft.job_kind == 'search' %}<div class="recipe-progress" role="status" aria-live="polite"><span class="recipe-spinner" aria-hidden="true"></span><span data-job-progress>{{ _(draft.progress) }}</span></div>{% endif %}
   {% if draft.stores and draft.status != 'working' %}
     {% for failure in draft.stores.errors %}<p role="alert" class="essential-note">{{ failure.product }}: {{ _(failure.message) }}</p>{% endfor %}
+    {% if purchase_plan.covered %}
+    <form method="post" class="trip-strategy">{{ hidden(draft) }}
+      <label for="strategy">{{ _("Prioridad de compra") }}</label>
+      <div class="trip-strategy-actions"><select name="strategy" id="strategy">
+        {% for strategy, label in [('fewest', _('Menos tiendas')), ('lowest', _('Menor precio')), ('balanced', _('Equilibrado'))] %}
+          <option value="{{ strategy }}" {% if draft.get('plan_strategy', 'fewest') == strategy %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="recipe-secondary-button" name="action" value="strategy">{{ _("Aplicar") }}</button></div>
+      {% if draft.get('plan_strategy') == 'balanced' %}<p class="text-xs text-muted mt-2">{{ _("Compara precios entre los planes con menos tiendas.") }}</p>{% endif %}
+      {% if draft.get('plan_strategy') in ['lowest', 'balanced'] %}<p class="text-xs text-muted mt-2">{{ _("La comparación usa precios publicados para envases con cantidades comparables.") }}{% if not pricing.estimated %} {{ _("Consulta precios para comparar tiendas.") }}{% endif %}</p>{% endif %}
+    </form>
+    {% endif %}
     <div class="store-plan-summary"><div><p class="store-plan-eyebrow">{{ _("Plan sugerido") }}</p><strong>{{ purchase_plan.store_count }} {{ _('tienda') if purchase_plan.store_count == 1 else _('tiendas') }}</strong></div><p>{{ purchase_plan.covered }} {{ _("de") }} {{ purchase_plan.total }} {{ _("productos con evidencia") }}</p></div>
     {% if prices_available %}<form method="post">{{ hidden(draft) }}<button class="recipe-secondary-button" name="action" value="prices">{{ _("Consultar precios") }}</button></form>{% endif %}
     {% if prices_checked %}
@@ -21,7 +34,7 @@
       {% if pricing.estimated %}<p>≈ {{ format_euros(pricing.subtotal) }} {{ _("· subtotal de") }} {{ pricing.estimated }} {{ _('producto') if pricing.estimated == 1 else _('productos') }}</p>{% endif %}</div>
       <p class="text-xs text-muted">{{ _("El subtotal suma envases completos cuando se puede comparar la cantidad e incluye los precios de referencia indicados en la lista. Faltan los productos sin importe calculable y los gastos de envío. Los precios pueden variar según el código postal.") }}</p>
     {% endif %}
-    <p class="text-xs text-muted">{{ _("Mínimo de cadenas entre las opciones encontradas, respetando tus preferencias. Confirma producto, formato, stock y sucursal/envío antes de salir. Productos verificados: 0.") }}</p>
+    <p class="text-xs text-muted">{{ _("Confirma producto, formato, stock y sucursal/envío antes de salir. Productos verificados: 0.") }}</p>
     <details class="store-audit"><summary>{{ _("Ver fuentes y fecha de consulta") }}</summary>{% for row in purchase_plan.rows if row.hit %}<p class="mt-3 text-sm"><a class="underline" href="{{ row.hit.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }} · {{ row.hit.retailer_name }}</a><br>{{ row.hit.title }}<br>{{ _(row.hit.evidence) }} · {% if row.hit.reference_checked_on %}{{ _("Enlace revisado el") }} {{ row.hit.reference_checked_on }}{% else %}{{ row.hit.queried_at }}{% endif %}{% if row.name in pricing.rows %}<br>{{ _("Precio consultado el") }} <time datetime="{{ pricing.rows[row.name].checked_at }}">{{ pricing.rows[row.name].checked_at[:10] }}</time>{% endif %}</p>{% endfor %}<p class="text-xs text-muted mt-3">{{ _("Se excluyen redes sociales, recetas, páginas de sucursales y enlaces ajenos a los comercios seleccionados. Una ficha no confirma stock.") }}</p></details>
   {% endif %}
 </section>

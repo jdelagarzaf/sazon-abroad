@@ -199,6 +199,9 @@ def read_recipe(html, url=""):
     cuisine = recipe.get("recipeCuisine")
     if isinstance(cuisine, list):
         cuisine = ", ".join(value for item in cuisine if (value := plain_text(item)))
+    def minutes(field):
+        duration = re.fullmatch(r"PT(?:(\d{1,3})H)?(?:(\d{1,4})M)?", plain_text(recipe.get(field)), flags=re.I)
+        return int(duration[1] or 0) * 60 + int(duration[2] or 0) if duration else 0
     return {
         "title": title,
         "ingredients": ingredients,
@@ -207,6 +210,7 @@ def read_recipe(html, url=""):
         "language": language.lower().split("-")[0] if re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*", language) else "",
         "photo_url": recipe_image(recipe.get("image"), url) or social_image(parser, url),
         "cuisine": plain_text(cuisine)[:64],
+        "minutes": minutes("totalTime") or minutes("prepTime") + minutes("cookTime") or None,
     }
 
 

@@ -1,30 +1,34 @@
 """Recipe workspace routes. Local drafts are scoped to the browser session."""
 from copy import deepcopy
 from dataclasses import asdict
+from datetime import datetime, timezone
 from functools import partial
 from hashlib import sha256
 import hmac
 import os
 from pathlib import Path
 import secrets
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from adaptation import AdaptationRequest
+from ingredient_views import get_catalog, load_photos
 from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
+from recipe_plans import load_recipes, make_plan, resolve_ingredients
 from recipe_steps import StepTranslations, translate_steps
-from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH,
+from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH, adjust_servings, serving_count,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
-from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search
-from store_prices import estimates, format_euros, price_sources, price_target, refresh_prices
+from store_search import StoreSearchError, StoreSearchService, TavilySearch, manual_search, public_url
+from store_prices import estimates, format_euros, price_sources, price_target, published_package_total, refresh_prices
 from retailers import (DEFAULT_PREFERENCES, SPECIALTY_PRODUCTS, commercial_result, known_product_links, retailer_options,
                        resolve_retailers, shopping_product, specialty_retailers)
 from search import normalize
 from site_preferences import has_shopping_preferences, interface_language, recipe_context
-from shopping_plan import product_key, purchase_plan
+from shopping_plan import STRATEGIES, product_key, purchase_plan
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
 from web_recipe import MAX_WEB_ROWS, WebRecipeError, dish_title, fetch_web_recipe
 
@@ -91,6 +95,8 @@ def apply_site_context(draft, database, identity):
     changes = recipe_context() if has_shopping_preferences() else {"ui_language": interface_language()}
     if source := draft.get("source_web"):
         changes["source_language"] = source.get("language") or before["source_language"]
+    elif draft.get("featured_recipe"):
+        changes["source_language"] = "es"
     context = {**before, **changes}
     if context == before:
         return draft
@@ -204,7 +210,7 @@ def edit_row(row, form):
             raise ValueError("Esa propuesta ya no está disponible. Genera nuevas opciones.")
         selected = allowed[choice]
         row.update(selected_index=selected, selected_name=alternatives[selected]["local_name"],
-                   selected_amount=bounded(form.get("sub_amount", ""), 100, "cantidad del sustituto"))
+                   selected_amount=bounded(form.get("sub_amount", "") or alternatives[selected].get("amount", ""), 100, "cantidad del sustituto"))
 
 
 @workspace.route("/mi-receta/nueva", methods=["GET", "POST"])
@@ -214,6 +220,18 @@ def new():
         check_csrf()
         raw = request.form.get("raw", "")
         try:
+            if request.form.get("action") == "import_url":
+                url = bounded(request.form.get("recipe_url", ""), 2000, "URL", True)
+                if not public_url(url):
+                    raise ValueError("Introduce una URL pública de una receta.")
+                identity, key = owner(), web_recipe_key(url)
+                recipe = bookmark_store().get(identity, key)
+                if not recipe:
+                    domain = urlsplit(url).hostname
+                    recipe = {"key": key, "url": url, "domain": domain, "title": request.form.get("title", "")[:120] or domain}
+                    bookmark_store().save(identity, key, recipe)
+                session.permanent = True
+                return import_web_bookmark(recipe, identity)
             draft = extract_recipe(raw)
             draft["context"].update(recipe_context())
             draft["title"] = bounded(request.form.get("title", "") or draft["title"], 120, "título", True)
@@ -221,6 +239,7 @@ def new():
                 for row in draft["rows"]:
                     row["use"] = draft["title"][:160]
             draft = store().create(owner(), draft)
+            session.permanent = True
             return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
         except ValueError as exc:
             error = str(exc)
@@ -230,6 +249,45 @@ def new():
 @workspace.get("/ayuda/comercios")
 def search_help():
     return render_template("store_help.html")
+
+
+@workspace.route("/explore/recipes/<recipe_id>", methods=["GET", "POST"])
+def featured_recipe(recipe_id):
+    recipe = next((item for item in load_recipes() if item["id"] == recipe_id), None)
+    if not recipe:
+        abort(404)
+    catalog, index = get_catalog()
+    rows = resolve_ingredients(recipe, catalog, index)
+    _, steps = make_plan(recipe, rows, {})
+    context = recipe_context()
+    if request.method == "POST":
+        check_csrf()
+        identity = owner()
+        draft = extract_recipe("Ingredientes\n" + "\n".join(row["name"] for row in rows))
+        draft.update(title=recipe["title"], source_cuisine="Mexicana", source_minutes=recipe["minutes"],
+                     servings=recipe["servings"], original_servings=recipe["servings"], photo_url=recipe["photo"]["thumbnail"],
+                     photo_credit=recipe["photo"], featured_recipe=recipe_id)
+        draft["context"].update(context, source_language="es")
+        add_source_steps(draft, steps)
+        catalog_rows = {item["id"]: item for item in catalog["ingredients"]}
+        for row, item in zip(draft["rows"], rows):
+            entry = catalog_rows[item["id"]]
+            row.update(name=item["name"], amount=item["amount"], use=recipe["title"], catalog_id=item["id"])
+            if context["target_language"] == "it" and entry["name_it"]:
+                row["local_name"] = entry["name_it"]
+            elif context["target_language"] == "es":
+                row["local_name"] = item["name"]
+            if context["target_language"] == "it" and item["choices"]:
+                alternatives = [{"local_name": option["target_name_it"], "reason": option["reason"],
+                                 "limitation": option["limitations"], "amount": option["amount"],
+                                 "source_ids": option["sources"]} for option in item["choices"].values()]
+                row["adaptation"] = {"result": {"alternatives": alternatives, "source_ids": []},
+                                     "sources": catalog["sources"], "model": "Catálogo de Sazón Abroad"}
+        draft_id = sha256(f"{identity}:featured:{recipe_id}".encode()).hexdigest()[:32]
+        draft, _ = store().create_once(identity, draft, draft_id)
+        session.permanent = True
+        return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
+    return render_template("featured_recipe.html", recipe=recipe, rows=rows, steps=steps, context=context, sources=catalog["sources"])
 
 
 def web_draft_id(identity, recipe_key):
@@ -296,6 +354,8 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
     language, cuisine = source.get("language"), source.get("cuisine", "")
     draft["source_yield"] = source.get("yield", "")
     draft["source_cuisine"] = cuisine
+    draft["source_minutes"] = source.get("minutes")
+    draft["photo_url"] = source.get("photo_url") or recipe.get("photo_url")
     if not draft["steps"]:
         add_source_steps(draft, source.get("steps", []))
     if language:
@@ -312,7 +372,8 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
     draft, created = database.create_once(identity, draft, draft_id)
     if created:
         bookmark_store().update_preview(identity, recipe["key"], title=draft["title"],
-                                        photo_url=source.get("photo_url"), cuisine=cuisine)
+                                        photo_url=draft["photo_url"], cuisine=cuisine, minutes=draft["source_minutes"],
+                                        servings=serving_count(draft["source_yield"]))
     pending = {row["id"] for row in draft["rows"] if not row.get("local_name")}
     if created and pending:
         adapt = ingredient_adapter()
@@ -356,6 +417,10 @@ def refresh_saved_web_details(draft):
         progress("Importando el nombre y la preparación original…")
         data["source_web"]["details_checked"] = True
         source = fetch_web_recipe(url)
+        data.setdefault("photo_url", source.get("photo_url"))
+        data.setdefault("source_minutes", source.get("minutes"))
+        data.setdefault("source_yield", source.get("yield", ""))
+        data.setdefault("source_cuisine", source.get("cuisine", ""))
         if not data["steps"]:
             add_source_steps(data, source.get("steps", []))
             if source.get("language"):
@@ -366,7 +431,9 @@ def refresh_saved_web_details(draft):
             for row in data["rows"]:
                 if row.get("use") == before:
                     row["use"] = recipe_use(data["title"], data.get("source_cuisine"))
-        bookmarks.update_preview(identity, key, title=data["title"], photo_url=source.get("photo_url"))
+        bookmarks.update_preview(identity, key, title=data["title"], photo_url=data.get("photo_url"),
+                                 cuisine=data.get("source_cuisine"), minutes=data.get("source_minutes"),
+                                 servings=serving_count(data.get("source_yield")))
         return data
 
     try:
@@ -384,6 +451,9 @@ def web_bookmark(recipe_key):
     recipe = bookmark_store().get(identity, recipe_key)
     if not recipe:
         abort(404)
+    if request.method == "GET":
+        recent = session.get("recent_recipes", [])
+        session["recent_recipes"] = [recipe_key, *(key for key in recent if key != recipe_key)][:3]
     database = store()
     draft_id = web_draft_id(identity, recipe_key)
     if database.get(identity, draft_id):
@@ -426,7 +496,7 @@ def edit(draft_id):
                 raise ValueError("Espera a que termine la tarea antes de editar.")
             action = request.form.get("action", "save")
             previous_title = draft["title"]
-            if action in {"settings", "row_save", "row_add", "row_add_generate", "row_generate", "row_regenerate", "row_remove", "generate", "steps"}:
+            if action in {"settings", "row_save", "row_add", "row_add_generate", "row_generate", "row_regenerate", "row_remove", "generate", "steps", "servings"}:
                 updated = deepcopy(draft)
                 row_id = request.form.get("row", "")
                 if action == "settings":
@@ -440,6 +510,8 @@ def edit(draft_id):
                     updated["context"] = new_context
                 elif action == "steps":
                     edit_steps(updated, request.form.get("steps", ""))
+                elif action == "servings":
+                    adjust_servings(updated, serving_count(request.form.get("servings")))
                 elif action in {"row_add", "row_add_generate"}:
                     if len(updated["rows"]) >= max_rows:
                         raise ValueError(f"El máximo es {max_rows} ingredientes.")
@@ -563,9 +635,18 @@ def edit(draft_id):
                 error = "El ingrediente se guardó, pero no se pudo generar: " + error
             modal_values = request.form if dialog_id else None
     translation = step_translation(draft, schedule=request.method == "GET")
+    direct_matches = sum(bool(row.get("local_name") and not row.get("selected_name")) for row in draft["rows"])
+    substitutions = sum(bool(row.get("selected_name")) for row in draft["rows"])
+    if source_web and request.method == "GET":
+        key = web_recipe_key(source_web["url"])
+        recent = session.get("recent_recipes", [])
+        if not recent or recent[0] != key:
+            session["recent_recipes"] = [key, *(item for item in recent if item != key)][:3]
     return render_template("recipe_workspace.html", draft=draft, shopping=shopping_list(draft), error=error,
                            ingredient_notes=ingredient_notes, dialog_id=dialog_id, modal_values=modal_values,
-                           manual_search=manual_search, step_translation=translation), 400 if error else 200
+                           manual_search=manual_search, step_translation=translation, direct_matches=direct_matches,
+                           substitutions=substitutions, photos=load_photos(),
+                           servings=draft.get("servings") or serving_count(draft.get("source_yield"))), 400 if error else 200
 
 
 @workspace.route("/mi-receta/<draft_id>/pasos/traduccion", methods=["GET", "POST"])
@@ -704,9 +785,16 @@ def cart_add(draft_id):
 
 def cart_plan(draft, shopping):
     stored = draft.get("stores")
+    strategy = draft.get("plan_strategy", "fewest")
+    quotes = draft.get("price_quotes", {})
+    items = {item["name"]: item for item in shopping}
+    now = datetime.now(timezone.utc)
+    def cost(name, hit):
+        return published_package_total(items[name], hit, quotes, now)
     return purchase_plan(shopping, stored, configured_retailers(draft),
                          draft.get("store_assignments", {}) if stored else {},
-                         language=draft["context"]["target_language"], ignore_stale_pins=True)
+                         language=draft["context"]["target_language"], ignore_stale_pins=True,
+                         strategy=strategy if quotes else "fewest", price_for=cost if quotes else None)
 
 
 @workspace.route("/mi-carrito", methods=["GET", "POST"])
@@ -733,9 +821,17 @@ def cart():
                 if not groups:
                     raise ValueError("Busca fichas de productos en tiendas compatibles antes de consultar precios.")
                 targets = {group[0] for group in groups}
+                if draft.get("plan_strategy") in {"lowest", "balanced"}:
+                    targets = {url for group in groups for url in group}
                 def check_prices(data, progress):
                     return refresh_prices(data, targets, progress, groups)
                 start_job(draft, check_prices, kind="prices", database=database)
+            elif action == "strategy":
+                strategy = request.form.get("strategy")
+                if strategy not in STRATEGIES:
+                    raise ValueError("Elige una prioridad de compra.")
+                draft["plan_strategy"] = strategy
+                database.save(owner(), draft, draft["revision"])
             elif action in {"store_plan", "reset_store_plan"}:
                 stored = draft.get("stores")
                 if not stored:
@@ -789,6 +885,8 @@ def cart():
         retailer_options=retailer_options(draft["context"]["destination_country"]), store_preferences=preferences,
         search_products=list(dict.fromkeys(item["name"] for item in shopping)),
         purchase_plan=plan,
+        shopping_mode=request.args.get("mode") == "shop" and grouped and bool(plan["groups"]),
+        recipe_count=len({recipe["id"] for item in shopping for recipe in item["recipes"]}),
         search_configured=TavilySearch().api_key not in {"", "PEGA_TU_CLAVE_AQUI"}), 400 if error else 200
 
 

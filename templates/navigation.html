@@ -1,25 +1,49 @@
 {% macro navigation() %}
 {% set links = [
   ('home', _('Inicio'), 'M3 10l9-7 9 7v10h-6v-6H9v6H3z'),
-  ('find', _('Búsqueda y recetas'), 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z'),
-  ('workspace.cart', _('Mi carrito'), 'M3 3h2l3 12h10l3-8H6M9 21h.01M18 21h.01'),
+  ('find', _('Explorar'), 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z'),
+  ('cookbook', _('Mi recetario'), 'M12 6v15m0-15C8 3 4 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-2-1-6-1-10 2Z'),
+  ('workspace.cart', _('Lista de compra'), 'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8m-8 4h8'),
   ('settings', _('Configuración'), 'M10 3h4l.6 2.4 1.8 1.1 2.4-.7 2 3.4-1.8 1.7v2.2l1.8 1.7-2 3.4-2.4-.7-1.8 1.1-.6 2.4h-4l-.6-2.4-1.8-1.1-2.4.7-2-3.4L5 13.1v-2.2L3.2 9.2l2-3.4 2.4.7 1.8-1.1L10 3z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
 ] %}
-<nav aria-label="{{ _("Navegación principal") }}">
-  <ul class="space-y-1">
+<nav class="site-nav-menu" aria-label="{{ _('Navegación principal') }}">
+  <ul>
     {% for endpoint, label, path in links %}
+      {% set active = request.endpoint == endpoint
+        or (endpoint == 'find' and request.endpoint == 'workspace.featured_recipe')
+        or (endpoint == 'cookbook' and request.endpoint in ['workspace.edit','workspace.new','workspace.web_bookmark']) %}
       <li{% if endpoint == 'settings' %} class="nav-settings"{% endif %}>
-        <a href="{{ url_for(endpoint) }}"
-           {% if request.endpoint == endpoint %}aria-current="page"{% endif %}
-           class="nav-link flex min-h-11 items-center gap-3 rounded-full px-3 py-2 text-sm font-semibold">
-          <svg aria-hidden="true" class="size-5 shrink-0" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="{{ path }}"/>
-          </svg>
-          {{ label }}
+        <a href="{{ url_for(endpoint, mode='recipes') if endpoint == 'find' else url_for(endpoint) }}"
+           {% if active %}aria-current="{{ 'page' if request.endpoint == endpoint else 'location' }}"{% endif %}
+           class="nav-link">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="{{ path }}"/></svg>
+          <span>{{ label }}</span>
         </a>
       </li>
     {% endfor %}
   </ul>
 </nav>
+{% endmacro %}
+
+{% macro location_selector() %}
+{% set location = preferences() %}
+<details class="site-location">
+  <summary>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+    <span><strong>{{ location.city }}</strong><small>{{ _(location.destination_country) }}</small></span>
+    <svg class="location-caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <form method="post" action="{{ url_for('change_location') }}" class="location-form space-y-3">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="{{ request.full_path }}">
+    <datalist id="location-countries">{% for country in location_countries %}<option value="{{ _(country) }}">{% endfor %}</datalist>
+    {% for key, label in [('origin_country', _('País de origen')), ('destination_country', _('País de compra')), ('city', _('Ciudad de compra'))] %}
+      <div>
+        <label for="quick-{{ key }}">{{ label }}</label>
+        <input id="quick-{{ key }}" name="location_{{ key }}" value="{{ _(location[key]) }}" maxlength="160" class="w-full" required {% if key != 'city' %}list="location-countries"{% else %}autocomplete="address-level2"{% endif %}>
+      </div>
+    {% endfor %}
+    <button class="button" type="submit">{{ _("Cambiar ubicación") }}</button>
+  </form>
+</details>
 {% endmacro %}
