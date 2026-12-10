@@ -89,8 +89,9 @@ class RecipeBookmarks:
 
     def save(self, owner, key, web_recipe):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
-            db.execute("INSERT OR IGNORE INTO recipe_bookmarks VALUES (?, ?, ?)",
-                       (owner, key, json.dumps(web_recipe, ensure_ascii=False)))
+            inserted = db.execute("INSERT OR IGNORE INTO recipe_bookmarks VALUES (?, ?, ?)",
+                                  (owner, key, json.dumps(web_recipe, ensure_ascii=False)))
+            return inserted.rowcount == 1
 
     def update_preview(self, owner, key, **preview):
         with closing(sqlite3.connect(self.path, timeout=10)) as db, db:

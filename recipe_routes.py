@@ -328,7 +328,8 @@ def save_bookmark(identity, recipe, draft, *, update=False):
     bookmarks = bookmark_store()
     preview = {"title": draft["title"], "photo_url": draft.get("photo_url"), "cuisine": draft.get("source_cuisine"),
                "minutes": draft.get("source_minutes"), "servings": serving_count(draft.get("source_yield"))}
-    bookmarks.save(identity, recipe["key"], {**recipe, **preview})
+    if bookmarks.save(identity, recipe["key"], {**recipe, **preview}):
+        session["newly_bookmarked_recipe"] = draft["id"]
     if update:
         bookmarks.update_preview(identity, recipe["key"], **preview)
     session.permanent = True
@@ -563,15 +564,21 @@ def edit(draft_id):
     translation = step_translation(draft, schedule=request.method == "GET")
     direct_matches = sum(bool(row.get("local_name") and not row.get("selected_name")) for row in draft["rows"])
     substitutions = sum(bool(row.get("selected_name")) for row in draft["rows"])
-    if source_web and request.method == "GET":
-        key = web_recipe_key(source_web["url"])
+    key = web_recipe_key(source_web["url"]) if source_web else None
+    bookmarked = bool(key and bookmark_store().get(owner(), key))
+    newly_bookmarked = False
+    if request.method == "GET" and session.get("newly_bookmarked_recipe") == draft_id:
+        session.pop("newly_bookmarked_recipe")
+        newly_bookmarked = bookmarked
+    if key and request.method == "GET":
         recent = session.get("recent_recipes", [])
         if not recent or recent[0] != key:
             session["recent_recipes"] = [key, *(item for item in recent if item != key)][:3]
     return render_template("recipe_workspace.html", draft=draft, shopping=shopping_list(draft), error=error,
                            ingredient_notes=ingredient_notes, dialog_id=dialog_id, modal_values=modal_values,
                            manual_search=manual_search, step_translation=translation, direct_matches=direct_matches,
-                           substitutions=substitutions, photos=load_photos(),
+                           substitutions=substitutions, photos=load_photos(), bookmarked=bookmarked,
+                           newly_bookmarked=newly_bookmarked,
                            servings=draft.get("servings") or serving_count(draft.get("source_yield"))), 400 if error else 200
 
 

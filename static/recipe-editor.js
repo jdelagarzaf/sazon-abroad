@@ -1,4 +1,14 @@
 (() => {
+  const paper = document.querySelector('.recipe-paper');
+  if (paper && document.referrer && !location.hash && !paper.querySelector('[data-auto-open]')) {
+    const referrer = new URL(document.referrer);
+    const cookbook = new URL(paper.dataset.cookbookUrl, location.href);
+    if (referrer.origin === cookbook.origin && referrer.pathname === cookbook.pathname &&
+        performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+      paper.classList.add('recipe-paper--turning');
+    }
+  }
+
   const placePopover = (button, panel, alignEnd = false) => {
     const anchor = button.getBoundingClientRect();
     const box = panel.getBoundingClientRect();

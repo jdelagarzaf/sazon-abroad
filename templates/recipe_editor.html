@@ -5,7 +5,7 @@
 <header class="recipe-overview mt-5">
   <div class="space-y-3">
     {% if draft.source_cuisine %}<p class="recipe-kicker">{{ _(draft.source_cuisine) }}</p>{% endif %}
-    <h1>{{ recipe_title }}</h1>
+    <h1 id="recipe-title">{{ recipe_title }}</h1>
     <p class="text-sm text-muted">{{ _(country_name(draft.context.origin_country)) }} → {{ _(country_name(draft.context.destination_country)) }} · {{ draft.context.city }}</p>
     {% if draft.source_minutes or draft.source_yield %}<p class="text-sm text-muted">{{ draft.source_minutes ~ ' min' if draft.source_minutes else '' }}{{ ' · ' if draft.source_minutes and draft.source_yield else '' }}{{ draft.source_yield or '' }}</p>{% endif %}
     <button type="button" class="recipe-secondary-button" data-open-dialog="recipe-settings" {% if working %}disabled{% endif %}>{{ _("Ajustes de la receta") }}</button>
@@ -80,7 +80,9 @@
       </li>
     {% endfor %}
   </ul></section>
-<section class="recipe-directions" aria-labelledby="steps-heading"><div class="recipe-section-heading"><h2 id="steps-heading">{{ _("Preparación") }}</h2><button type="button" class="recipe-icon-button" data-open-dialog="recipe-steps" aria-label="{{ _("Editar pasos originales") }}" title="{{ _("Editar pasos") }}" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button></div>
+<section class="recipe-directions" aria-labelledby="steps-heading">
+  <img class="recipe-paper-spill" src="{{ url_for('static', filename='editorial/recipe-paper/oil-stain.png') }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
+  <div class="recipe-section-heading"><h2 id="steps-heading">{{ _("Preparación") }}</h2><button type="button" class="recipe-icon-button" data-open-dialog="recipe-steps" aria-label="{{ _("Editar pasos originales") }}" title="{{ _("Editar pasos") }}" {% if working %}disabled{% endif %}>{{ icon('edit') }}</button></div>
   {% if draft.steps %}
     {% if step_translation.status == 'working' %}
       <p {% if not working %}id="job-progress"{% endif %} class="mt-4 text-sm text-muted" role="status">{{ _("Traduciendo los pasos…") }}</p>

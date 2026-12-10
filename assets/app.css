@@ -407,6 +407,14 @@
     border-radius: 48% 46% 18% 14% / 48% 44% 15% 16%; background: var(--color-sand);
     box-shadow: 0 18px 34px rgb(68 35 26 / 20%);
   }
+  .home-hero-dust { position: absolute; inset: 0; pointer-events: none; }
+  .home-hero-dust > i {
+    position: absolute; left: 18%; top: 36%; width: .18rem; height: .18rem;
+    border-radius: 50%; background: #fff3cc; box-shadow: 0 0 .4rem #fff3cc; opacity: 0;
+  }
+  .home-hero-dust > i:nth-child(2) { left: 64%; top: 19%; animation-delay: .35s; }
+  .home-hero-dust > i:nth-child(3) { left: 80%; top: 60%; animation-delay: .12s; }
+  .home-hero-dust > i:nth-child(4) { left: 32%; top: 68%; animation-delay: .23s; }
   .home-quick-search { display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin-top: .65rem; }
   .home-quick-search a { display: block; padding: .35rem 0; color: var(--color-brand); font-size: .78rem; font-weight: 650; text-decoration: underline; text-decoration-color: #a6573f69; text-underline-offset: .26em; }
   .home-quick-search a:hover { text-decoration-color: currentColor; }
@@ -503,6 +511,91 @@
   .cuisine-card-copy h3 { font-size: clamp(1.05rem, 2vw, 1.46rem); line-height: 1.12; }
   .cuisine-card-copy p { margin-top: .24rem; color: var(--color-muted); font-size: .88rem; }
   .cuisine-card-copy > span, .cuisine-card:hover h3 { color: var(--color-brand); }
+
+  .site-layout--recipe {
+    background: linear-gradient(150deg, #e4d3bc, #d8c2aa 65%, #d2bda5);
+  }
+  .recipe-paper {
+    --paper-fold: clamp(1.15rem, 3.5vw, 2.45rem);
+    --ring-top: 5.2rem;
+    --ring-left: 35%;
+    --ring-angle: -13deg;
+    --spill-right: 1%;
+    --spill-top: 2rem;
+    position: relative; isolation: isolate;
+    padding: clamp(1rem, 4vw, 3.2rem) clamp(.85rem, 3.4vw, 2.8rem) clamp(1.35rem, 4vw, 3rem);
+  }
+  .recipe-paper[data-paper-wear="1"] { --ring-top: 3.6rem; --ring-left: 20%; --ring-angle: 19deg; --spill-right: 18%; }
+  .recipe-paper[data-paper-wear="2"] { --ring-top: 7rem; --ring-left: 32%; --ring-angle: 47deg; --spill-top: 4.5rem; }
+  .recipe-paper[data-paper-wear="3"] { --ring-top: 2.8rem; --ring-left: 24%; --ring-angle: -34deg; --spill-right: 11%; --spill-top: 3.4rem; }
+  .recipe-paper-backing {
+    position: absolute; inset: 0; z-index: -2; pointer-events: none;
+    filter: drop-shadow(0 2px 2px #4c2b212b) drop-shadow(0 13px 15px #4c2b2138);
+  }
+  .recipe-paper-surface {
+    position: absolute; inset: 0;
+    clip-path: polygon(3px 1px, calc(100% - var(--paper-fold)) 0, 100% var(--paper-fold),
+      calc(100% - 2px) 25%, 100% 52%, calc(100% - 3px) 73%, calc(100% - 1px) calc(100% - 4px),
+      83% 100%, 68% calc(100% - 3px), 56% calc(100% - 1px), 45% calc(100% - 4px),
+      29% 100%, 17% calc(100% - 2px), 2px calc(100% - 1px), 3px 84%, 0 70%, 2px 43%, 0 15%);
+    background-color: #f5e8ce;
+    background-image:
+      radial-gradient(ellipse at 2% 2%, #a66a3322, transparent 56%),
+      radial-gradient(ellipse at bottom right, #ad71282a, transparent 62%),
+      linear-gradient(90deg, #9b59222e, #fff4d463 1.1%, transparent 2.6%, transparent 98%, #9b592226);
+    box-shadow: inset 0 0 1.65rem #9f64283b;
+  }
+  .recipe-paper-surface::before {
+    content: ""; position: absolute; inset: 0; opacity: .24; mix-blend-mode: multiply;
+    background: url("editorial/recipe-paper/grain.jpg") left top / 48rem auto repeat scroll;
+  }
+  .recipe-paper-backing::after {
+    content: ""; position: absolute; top: 0; right: 0; width: var(--paper-fold); height: var(--paper-fold);
+    clip-path: polygon(0 0, 100% 100%, 13% 88%);
+    background: linear-gradient(135deg, #c79459 10%, #f8e6bf 50%, #be8c52);
+    filter: drop-shadow(-2px 2px 2px #70452166);
+  }
+  .recipe-paper-ring, .recipe-paper-spill, .recipe-paper-engraving {
+    position: absolute; z-index: -1; height: auto; pointer-events: none; mix-blend-mode: multiply;
+  }
+  .recipe-paper-ring {
+    top: var(--ring-top); left: var(--ring-left); width: clamp(5.5rem, 15vw, 12.5rem);
+    opacity: .27; transform: rotate(var(--ring-angle));
+  }
+  .recipe-paper .recipe-directions { position: relative; isolation: isolate; }
+  .recipe-paper-spill { top: var(--spill-top); right: var(--spill-right); width: min(60%, 20rem); opacity: .32; transform: rotate(-21deg); }
+  .recipe-paper-engraving { bottom: .75rem; right: 1.25rem; width: clamp(4.5rem, 15vw, 9.5rem); opacity: .17; }
+  .recipe-paper-ribbon {
+    position: absolute; top: 0; right: calc(var(--paper-fold) + .65rem);
+    width: clamp(1.05rem, 2.6vw, 1.55rem); height: clamp(1.95rem, 4.45vw, 3.6rem);
+    transform-origin: top; pointer-events: none;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+    background: linear-gradient(90deg, #572b39, #834450 29%, #6a3545 84%, #542736);
+    box-shadow: inset 0 .3rem .6rem #3b20275e;
+  }
+  .recipe-paper .ingredient-card-note { font-style: italic; }
+  @media (prefers-reduced-motion: no-preference) {
+    .recipe-paper--turning { transform-origin: left top; animation: recipe-page-turn 440ms cubic-bezier(.17, .7, .27, 1); }
+    .recipe-paper-ribbon--unfold { animation: recipe-ribbon-unfold 360ms cubic-bezier(.24, .67, .35, 1); }
+    .recipe-paper .recipe-dialog[open] { animation: recipe-dialog-unfold 220ms ease-out; }
+    .recipe-paper .ingredient-actions:popover-open { animation: recipe-menu-appear 140ms ease-out; }
+    .home-hero-dust > i { animation-name: home-dust-drift; animation-duration: 4.65s; animation-timing-function: ease-in-out; }
+  }
+  @keyframes recipe-page-turn {
+    from { transform: perspective(1650px) rotateY(-8deg) translateX(.35rem); }
+    to { transform: perspective(1650px) rotateY(0); }
+  }
+  @keyframes recipe-ribbon-unfold {
+    from { transform: scaleY(.1) skewX(-5deg); opacity: .4; }
+    70% { transform: scaleY(1.05); opacity: 1; }
+  }
+  @keyframes recipe-dialog-unfold { from { opacity: 0; transform: translateY(.5rem) scale(.99); } }
+  @keyframes recipe-menu-appear { from { opacity: .35; } }
+  @keyframes home-dust-drift {
+    0% { opacity: 0; transform: translate(-.5rem, .45rem); }
+    28%, 60% { opacity: .7; }
+    100% { opacity: 0; transform: translate(1.65rem, -.95rem); }
+  }
 
   .recipe-overview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
   .recipe-overview:not(:has(figure)) { grid-template-columns: minmax(0,1fr); }
