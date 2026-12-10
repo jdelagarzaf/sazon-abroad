@@ -21,7 +21,7 @@
     {{ location_selector() }}
     {{ navigation() }}
   </header>
-  <main class="site-content mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-10">
+  <main class="site-content mx-auto max-w-7xl px-5 sm:px-8 {% block content_spacing %}py-7 sm:py-10{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 </body>

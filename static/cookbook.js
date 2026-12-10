@@ -1,6 +1,7 @@
 (() => {
   const book = document.querySelector('[data-cookbook]');
   const title = book.querySelector('#cookbook-title');
+  const stage = book.querySelector('.cookbook-stage');
   const coverStack = book.querySelector('[data-cookbook-cover]');
   const cover = book.querySelector('[data-open-cover]');
   const closeCover = book.querySelector('[data-close-cover]');
@@ -8,17 +9,19 @@
   const spread = book.querySelector('.cookbook-spread');
   const leaves = [...spread.querySelectorAll('[data-cookbook-leaf]')];
   const endpaper = spread.querySelector('[data-cookbook-endpaper]');
-  const pagination = book.querySelector('.cookbook-pagination');
+  const pagination = book.querySelector('.cookbook-corners');
   const status = book.querySelector('[data-cookbook-status]');
   const previous = book.querySelector('[data-cookbook-prev]');
   const next = book.querySelector('[data-cookbook-next]');
-  const wide = matchMedia('(min-width: 62rem)');
+  const wide = matchMedia('(min-width: 64rem)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const url = new URL(location.href);
   const requested = Number(url.searchParams.get('page'));
   let selected = Number.isSafeInteger(requested) && requested > 0 ? Math.min(leaves.length, requested) - 1 : 0;
   let opened = url.searchParams.has('page');
   let busy = false;
+  let autoOpen;
+  let coverMotion = [];
   let pageTurn;
 
   const columns = () => wide.matches ? 2 : 1;
@@ -39,8 +42,11 @@
       leaf.classList.toggle('cookbook-leaf--opposite', position === first + 1);
     });
     endpaper.hidden = columns() === 1 || last - first === 2;
+    pagination.hidden = book.dataset.bookState !== 'open' || leaves.length <= columns();
     previous.setAttribute('aria-disabled', first === 0);
     next.setAttribute('aria-disabled', last === leaves.length);
+    if (opened && document.activeElement === previous && first === 0) next.focus({ preventScroll: true });
+    if (opened && document.activeElement === next && last === leaves.length) previous.focus({ preventScroll: true });
     const format = first + 1 === last ? book.dataset.folioSingle : book.dataset.folioPair;
     status.textContent = format.replace('{first}', first + 1).replace('{last}', last).replace('{total}', leaves.length);
   }
@@ -48,30 +54,41 @@
   function showBook() {
     book.dataset.bookState = opened ? 'open' : 'closed';
     coverStack.hidden = opened;
-    index.hidden = !opened;
-    closeCover.hidden = !opened;
+    index.inert = !opened;
+    closeCover.hidden = false;
+    closeCover.disabled = !opened;
     showLeaves();
   }
 
-  async function turnCover(open) {
-    if (busy) return;
+  async function turnCover(open, automatic = false) {
+    if (busy || open === opened) return;
+    clearTimeout(autoOpen);
+    const coverFocused = coverStack.contains(document.activeElement);
     busy = true;
-    const flat = { transform: 'rotateY(0)' };
-    const turned = { transform: 'rotateY(-91deg)' };
-    const motion = animate();
-    if (open && motion) {
-      await cover.animate([flat, turned], { duration: 460, easing: 'cubic-bezier(.45, .05, .25, 1)' }).finished;
+    if (animate()) {
+      const paired = wide.matches;
+      const coverBack = paired ? copyLeaf(leaves[firstLeaf()]) : null;
+      if (coverBack) {
+        coverBack.classList.add('cookbook-cover-back');
+        coverStack.append(coverBack);
+      }
+      coverStack.hidden = false;
+      pagination.hidden = true;
+      index.inert = true;
+      book.dataset.bookState = 'moving-cover';
+      const frames = (start, end) => (open ? [start, end] : [end, start]).map(transform => ({ transform }));
+      const timing = { duration: 720, easing: 'cubic-bezier(.42, .04, .24, 1)', fill: 'both' };
+      coverMotion = [coverStack.animate(frames('rotateY(0deg)', `rotateY(-${paired ? 180 : 90}deg)`), timing)];
+      if (paired) coverMotion.push(stage.animate(frames('translateX(-25%)', 'translateX(0)'), timing));
+      await Promise.all(coverMotion.map(effect => effect.finished));
+      coverMotion.forEach(effect => effect.cancel());
+      coverMotion = [];
+      coverBack?.remove();
     }
     opened = open;
     showBook();
     rememberPage();
-    (open ? title : cover).focus({ preventScroll: true });
-    if (motion) {
-      const effect = open
-        ? spread.animate([{ opacity: .5, transform: 'translateY(.4rem)' }, { opacity: 1, transform: 'none' }], 200)
-        : cover.animate([turned, flat], { duration: 370, easing: 'ease-out' });
-      await effect.finished;
-    }
+    if (!automatic || coverFocused) (open ? title : cover).focus({ preventScroll: true });
     busy = false;
   }
 
@@ -168,13 +185,17 @@
     if (page) page.value = selected + 1;
   });
   wide.addEventListener('change', () => {
+    coverMotion.forEach(effect => effect.finish());
     pageTurn?.finish();
     showLeaves();
   });
   reduced.addEventListener('change', () => {
-    if (reduced.matches) pageTurn?.finish();
+    if (reduced.matches) {
+      coverMotion.forEach(effect => effect.finish());
+      pageTurn?.finish();
+    }
   });
-  pagination.hidden = leaves.length < 2;
   showBook();
   if (opened) rememberPage();
+  else autoOpen = setTimeout(() => turnCover(true, true), 3000);
 })();

@@ -7,7 +7,7 @@
       const page = referrer.searchParams.get('page');
       if (page) {
         cookbook.searchParams.set('page', page);
-        paper.querySelector('[data-recipe-cookbook-link]').href = cookbook.href;
+        document.querySelector('[data-recipe-cookbook-link]').href = cookbook.href;
       }
       if (!location.hash && !paper.querySelector('[data-auto-open]') &&
           performance.getEntriesByType('navigation')[0]?.type === 'navigate') {

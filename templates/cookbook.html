@@ -2,18 +2,23 @@
 {% from 'recipe_cards.html' import recipe_grid %}
 {% block title %}{{ _("Mi recetario") }} · Sazón Abroad{% endblock %}
 {% block page_class %} site-layout--cookbook{% endblock %}
+{% block content_spacing %}pt-4 pb-4 sm:pt-8{% endblock %}
 {% block content %}
 {% set leaves = recipes|batch(2)|list %}
 <div class="cookbook" data-cookbook
      data-folio-single="{{ _('Página {first} de {total}') }}"
      data-folio-pair="{{ _('Páginas {first}–{last} de {total}') }}">
   <header class="cookbook-toolbar">
-    <h1 id="cookbook-title" tabindex="-1">{{ _("Mi recetario") }}</h1>
+    <div class="cookbook-toolbar-title">
+      <h1 id="cookbook-title" tabindex="-1">{{ _("Mi recetario") }}</h1>
+      <span class="cookbook-pagination-status" data-cookbook-status role="status"></span>
+    </div>
     <div class="cookbook-actions">
-      <button type="button" class="cookbook-control" data-close-cover hidden>{{ _("Cerrar recetario") }}</button>
+      <button type="button" class="cookbook-control" data-close-cover disabled hidden>{{ _("Cerrar recetario") }}</button>
       <a class="button" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
     </div>
   </header>
+  <div class="cookbook-stage">
   <div class="cookbook-cover-stack" data-cookbook-cover hidden>
     <button class="cookbook-cover" type="button" data-open-cover aria-controls="cookbook-index" aria-label="{{ _('Abrir recetario') }}">
       <span class="cookbook-cover-ornament" aria-hidden="true">❦</span>
@@ -23,7 +28,7 @@
     </button>
   </div>
   <section id="cookbook-index" class="cookbook-index" aria-label="{{ _('Índice de recetas') }}">
-    <div class="cookbook-spread">
+    <div class="cookbook-spread book-binding">
       {% for leaf in leaves %}
         <div class="cookbook-leaf" data-cookbook-leaf>
           <h2 class="cookbook-leaf-heading">{{ _("Índice de recetas") }}</h2>
@@ -44,12 +49,12 @@
         <img src="{{ url_for('static', filename='editorial/market-engraving.png') }}" alt="" decoding="async">
       </div>
     </div>
-    <nav class="cookbook-pagination" aria-label="{{ _('Páginas del recetario') }}" hidden>
-      <button class="cookbook-control" type="button" data-cookbook-prev><span aria-hidden="true">←</span> {{ _("Anterior") }}</button>
-      <span class="cookbook-pagination-status" data-cookbook-status role="status"></span>
-      <button class="cookbook-control" type="button" data-cookbook-next>{{ _("Siguiente") }} <span aria-hidden="true">→</span></button>
+    <nav class="cookbook-corners" aria-label="{{ _('Páginas del recetario') }}" hidden>
+      <button class="cookbook-corner cookbook-corner-prev" type="button" data-cookbook-prev aria-label="{{ _('Anterior') }}" title="{{ _('Anterior') }}"><span aria-hidden="true">←</span></button>
+      <button class="cookbook-corner cookbook-corner-next" type="button" data-cookbook-next aria-label="{{ _('Siguiente') }}" title="{{ _('Siguiente') }}"><span aria-hidden="true">→</span></button>
     </nav>
   </section>
+  </div>
 </div>
 <script src="{{ url_for('static', filename='cookbook.js') }}" defer></script>
 {% endblock %}
