@@ -77,7 +77,8 @@ class RecipeRouteTests(unittest.TestCase):
         self.client = spanish_client()
         self.client.get("/mi-receta/nueva")
         with self.client.session_transaction() as session:
-            self.csrf, self.owner = session["recipe_csrf"], session.get("recipe_owner")
+            self.csrf = session["recipe_csrf"]
+            self.owner = session.setdefault("recipe_owner", "workspace-owner")
 
     def tearDown(self):
         app.extensions["adaptation_service"] = self.previous_service
@@ -86,13 +87,11 @@ class RecipeRouteTests(unittest.TestCase):
         self.temp.cleanup()
 
     def create(self):
-        response = self.client.post("/mi-receta/nueva", data={"csrf": self.csrf, "raw": "Ingredientes\n200 g de colinabo\nPreparación\nCuece el colinabo."})
-        self.assertEqual(response.status_code, 303)
-        self.url = response.location
-        self.id = self.url.rsplit("/", 1)[1]
-        with self.client.session_transaction() as session:
-            self.owner = session["recipe_owner"]
-        return self.get()
+        draft = extract_recipe("Ingredientes\n200 g de colinabo\nPreparación\nCuece el colinabo.")
+        saved = DraftStore(app.config["RECIPE_DB"]).create(self.owner, draft)
+        self.id = saved["id"]
+        self.url = f"/mi-receta/{self.id}"
+        return saved
 
     def get(self):
         return DraftStore(app.config["RECIPE_DB"]).get(self.owner, self.id)
@@ -140,16 +139,14 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertEqual(current["rows"][0]["amount"], "200 g")
         self.assertEqual(current["error"], "Inicia Ollama.")
 
-    def test_legacy_draft_keeps_documented_adjustments(self):
+    def test_archived_catalog_draft_is_inaccessible_but_kept_in_storage(self):
         draft = self.create()
         draft["source_recipe"] = "quesadillas_quesillo"
         draft["rows"][0].update(name="Mozzarella", local_name="mozzarella",
                                 import_adjustment="Escúrrela antes de cocinar.")
         DraftStore(app.config["RECIPE_DB"]).save(self.owner, draft, draft["revision"])
-        page = self.client.get(self.url)
-        self.assertEqual(page.status_code, 200)
-        self.assertIn(b"mozzarella", page.data.lower())
-        self.assertIn("Escúrrela".encode(), page.data)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.get()["rows"][0]["import_adjustment"], "Escúrrela antes de cocinar.")
 
     def test_missing_key_is_actionable_and_no_fake_coverage(self):
         draft = self.create()
@@ -235,6 +232,8 @@ class RecipeRouteTests(unittest.TestCase):
         self.assertNotIn('Guardar cambios', html)
         self.assertNotIn('Consultar los pasos guardados', html)
         self.assertIn('id="recipe-settings"', html)
+        self.assertIn('popovertarget="ingredient-actions-', visible)
+        self.assertIn('popover="auto"', visible)
         self.assertIn('name="action" value="row_regenerate"', visible)
         self.assertNotIn('Generar solo este', html)
         self.assertNotIn('Tu lista de compra', html)

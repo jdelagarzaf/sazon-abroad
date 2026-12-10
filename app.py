@@ -1,9 +1,9 @@
 """Flask routes for Sazón Abroad."""
 
+import json
 from pathlib import Path
 import re
 from time import time
-from urllib.parse import urlencode
 
 from dotenv import load_dotenv
 
@@ -15,16 +15,16 @@ from ingredient_views import get_catalog
 from local_model import ModelError, ModelSettings, OllamaClient
 from localization import translate
 
-from recipe_discovery import saved_recipe_matches, search_web_recipes
-from recipe_plans import load_recipes
+from recipe_discovery import search_web_recipes
 from search import normalize
 from recipe_routes import (bookmark_store, cart_store, check_csrf, csrf_token, import_web_bookmark,
                            owner, session_key, store, web_draft_id, workspace)
-from site_preferences import (COUNTRY_SUGGESTIONS, INGREDIENT_LANGUAGES, SITE_LANGUAGES, has_shopping_preferences,
-                              interface_language, preferences, read_preferences, recipe_context)
+from site_preferences import (INGREDIENT_LANGUAGES, SITE_LANGUAGES, country_code, country_flag, country_name,
+                              country_options, has_shopping_preferences, interface_language, preferences,
+                              read_preferences, recipe_context)
 from shopping_cart import cart_items
 from store_search import StoreSearchError, StoreSearchService, manual_search, public_url
-from web_recipe import source_recipe_image
+from web_recipe import WebRecipeError, source_recipe_image
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
@@ -39,11 +39,14 @@ app.jinja_env.globals.update(
     _=translate,
     interface_language=interface_language,
     preferences=preferences,
+    country_code=country_code,
+    country_flag=country_flag,
+    country_name=country_name,
+    country_options=country_options,
 )
 
 SEARCH_MODES = {"recipes", "ingredients", "products"}
-FEATURED_RECIPES = ("chilaquiles_verdes", "rajas", "tostadas_tinga")
-COUNTRY_FLAGS = dict(zip(COUNTRY_SUGGESTIONS, ("🇲🇽", "🇮🇹", "🇪🇸", "🇩🇪", "🇫🇷", "🇵🇹", "🇬🇧", "🇺🇸", "🇦🇷", "🇨🇴", "🇧🇷")))
+CUISINES = json.loads((Path(__file__).parent / "data" / "cuisines.json").read_text(encoding="utf-8"))
 
 def recipe_bookmarks():
     identity = session.get("recipe_owner")
@@ -62,19 +65,6 @@ def recipe_bookmarks():
                                   total_ingredients=len(draft["rows"]),
                                   substitutions=sum(bool(row.get("selected_name")) for row in draft["rows"]))
     return bookmarks
-
-
-def featured_recipes(values, ids=None):
-    catalog, _ = get_catalog()
-    names = {row["id"] for row in catalog["ingredients"] if row["name_it"]}
-    recipes = []
-    for recipe in load_recipes():
-        if ids and recipe["id"] not in ids:
-            continue
-        rows = recipe["ingredients"]
-        matches = sum(row["id"] in names for row in rows) if values["target_language"] == "it" else len(rows) if values["target_language"] == "es" else None
-        recipes.append({**recipe, "cuisine": "Mexicana", "local_matches": matches, "total_ingredients": len(rows)})
-    return recipes
 
 
 def web_recipe_signature():
@@ -110,19 +100,15 @@ def home():
     values = preferences()
     identity = session.get("recipe_owner")
     cart = cart_store().current(identity, create=False) if identity else None
-    featured = featured_recipes(recipe_context(values), FEATURED_RECIPES) if values["origin_country"] == "México" else []
-    featured.sort(key=lambda recipe: FEATURED_RECIPES.index(recipe["id"]))
     bookmarks = recipe_bookmarks()
     recent = [bookmarks[key] for key in session.get("recent_recipes", []) if key in bookmarks]
     return render_template("home.html", recipes=list(bookmarks.values())[:3], values=values,
-                           featured=featured, recent=recent, shopping_count=len(cart_items(cart)) if cart else 0)
+                           recent=recent, shopping_count=len(cart_items(cart)) if cart else 0)
 
 
 @app.get("/cookbook")
 def cookbook():
-    identity = session.get("recipe_owner")
-    drafts = store().list(identity, local_only=True) if identity else []
-    return render_template("cookbook.html", recipes=list(recipe_bookmarks().values()), drafts=drafts)
+    return render_template("cookbook.html", recipes=list(recipe_bookmarks().values()))
 
 
 @app.post("/location")
@@ -139,11 +125,6 @@ def change_location():
     if not target.startswith("/") or target.startswith("//") or "\\" in target or any(ord(char) < 32 for char in target):
         target = url_for("home")
     return redirect(target, code=303)
-
-
-@app.context_processor
-def location_options():
-    return {"location_countries": COUNTRY_SUGGESTIONS, "country_flags": COUNTRY_FLAGS}
 
 
 @app.route("/settings", methods=["GET", "POST"])
@@ -168,7 +149,7 @@ def settings():
             error = str(exc)
             values = {key: request.form.get(key, value) for key, value in values.items()}
     return render_template("settings.html", values=values, error=error, languages=SITE_LANGUAGES,
-                           ingredient_languages=INGREDIENT_LANGUAGES, countries=COUNTRY_SUGGESTIONS), 400 if error else 200
+                           ingredient_languages=INGREDIENT_LANGUAGES), 400 if error else 200
 
 
 @app.route("/busqueda", methods=["GET", "POST"])
@@ -203,45 +184,29 @@ def find():
                 error = str(exc)
         return render_template("find.html", query=query, values=values, mode=mode,
                                products=results, product_error=error, product_fallback=fallback)
-    bookmarks = recipe_bookmarks()
-    filters = {"cuisine": request.args.get("cuisine", "")[:64].strip(),
-               "minutes": request.args.get("minutes", type=int),
-               "local": request.args.get("local") == "1"}
-    filtered = any(filters.values())
+    cuisine_key = request.args.get("cuisine", "")
+    cuisine = CUISINES.get(cuisine_key)
     dish_query, constraint = split_recipe_query(query, values)
-    legacy_library = not query and not filtered and "mode" not in request.args
-    saved_recipes = saved_recipe_matches(bookmarks.values(), dish_query) if query else list(bookmarks.values()) if legacy_library or filtered else []
-    featured = featured_recipes(values) if values["origin_country"] == "México" or filters["cuisine"] else []
-    if query:
-        featured = saved_recipe_matches(featured, dish_query)
-    if filtered:
-        def matches_filters(recipe):
-            cuisine = filters["cuisine"]
-            return (not cuisine or any(normalize(cuisine) in normalize(value) for value in (recipe.get("cuisine", ""), translate(recipe.get("cuisine", ""))))) and (
-                not filters["minutes"] or 0 < (recipe.get("minutes") or 0) <= filters["minutes"]) and (
-                not filters["local"] or bool(recipe.get("local_matches")))
-        saved_recipes = [recipe for recipe in saved_recipes if matches_filters(recipe)]
-        featured = [recipe for recipe in featured if matches_filters(recipe)]
-    web_requested = bool(query and not filtered and (not saved_recipes or request.args.get("web") == "1"))
-    web_recipes, web_error, google_url = [], None, None
+    web_query = f"{dish_query or cuisine['dish']} {cuisine['query']} recipe" if cuisine else dish_query
+    web_requested = bool(web_query)
+    web_recipes, web_error, saved_count = [], None, 0
     if web_requested:
-        google_url = "https://www.google.com/search?" + urlencode({"q": dish_query})
         try:
-            results = search_web_recipes(dish_query, app.config.get("SEARCH_DB"))
+            identity = session.get("recipe_owner")
+            bookmarks = bookmark_store().list(identity) if identity else {}
+            results = search_web_recipes(web_query, app.config.get("SEARCH_DB"))
             signer = web_recipe_signature()
-            matched = {card["key"] for card in saved_recipes}
             for card in results:
-                key = card["key"]
-                if key not in bookmarks:
+                if card["key"] not in bookmarks:
                     web_recipes.append({**card, "token": signer.dumps(card)})
-                elif key not in matched:
-                    saved_recipes.append(bookmarks[key])
+                else:
+                    saved_count += 1
         except StoreSearchError as error:
             web_error = str(error)
     return render_template(
-        "find.html", query=query, values=values, mode=mode, saved_recipes=saved_recipes, web_requested=web_requested,
-        web_recipes=web_recipes, web_error=web_error, google_url=google_url, featured=featured, filters=filters,
-        filtered=filtered, show_library=legacy_library, dish_query=dish_query, constraint=constraint,
+        "find.html", query=query, values=values, mode=mode, web_requested=web_requested, cuisine=cuisine,
+        cuisine_key=cuisine_key, cuisines=CUISINES, web_recipes=web_recipes, web_error=web_error,
+        saved_count=saved_count, dish_query=dish_query, constraint=constraint,
     )
 
 
@@ -254,7 +219,7 @@ def split_recipe_query(query, values):
     if not match:
         return query, ""
     dish, constraint = match.groups()
-    for location in (values["city"], values["destination_country"], translate(values["destination_country"])):
+    for location in (values["city"], values["destination_country"], country_name(values["destination_country"])):
         dish = re.sub(rf"\s+(?:in|en|a) {re.escape(location)}$", "", dish, flags=re.IGNORECASE)
     return dish, (constraint or "").rstrip(".!?")[:160]
 
@@ -275,22 +240,16 @@ def update_recipe_bookmark():
             abort(400, "El resultado de búsqueda caducó. Vuelve a buscar la receta.")
         if web_recipe["key"] != key:
             abort(400)
-        identity = owner()
-        bookmark_store().save(identity, key, web_recipe)
-        session.permanent = True
-        return import_web_bookmark(web_recipe, identity)
+        try:
+            return import_web_bookmark(web_recipe, owner())
+        except WebRecipeError as error:
+            abort(400, str(error))
     else:
         abort(400)
 
-    path, _, parameters = request.form.get("return_to", "").partition("?")
-    if path == url_for("find"):
-        target = f"{path}?{parameters}" if parameters else url_for("find", _anchor="recetas-guardadas")
-        return redirect(target, code=303)
-    if path == url_for("recipes_page"):
-        return redirect(url_for("find", _anchor="recetas-guardadas"), code=303)
-    if path == url_for("cookbook"):
-        return redirect(path, code=303)
-    return redirect(url_for("home", _anchor="recetas-guardadas"), code=303)
+    if request.form.get("return_to", "").partition("?")[0] == url_for("home"):
+        return redirect(url_for("home", _anchor="recetas-guardadas"), code=303)
+    return redirect(url_for("cookbook"), code=303)
 
 
 @app.get("/catalogo")
@@ -328,7 +287,7 @@ def recipes_page():
     query = request.args.get("q", "")[:160].strip()
     if query:
         return redirect(url_for("find", q=query, web=request.args.get("web")))
-    return redirect(url_for("find", _anchor="recetas-guardadas"))
+    return redirect(url_for("cookbook"))
 
 
 @app.errorhandler(500)

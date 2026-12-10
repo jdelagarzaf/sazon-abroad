@@ -68,7 +68,8 @@ class WebIngredientTests(unittest.TestCase):
             csrf = session["recipe_csrf"]
         refs = [{"url": "https://example.com/poblano", "title": "Poblano guide",
                  "snippet": "The original is chile poblano. Green peppers can substitute in rajas with a milder flavor."}]
-        recipe = {"title": "Rajas", "language": "es", "ingredients": ["200 g de chile poblano"]}
+        recipe = {"title": "Rajas", "language": "es", "ingredients": ["200 g de chile poblano"],
+                  "steps": ["Asa los chiles y córtalos en tiras."]}
         result = {"original_name": "chile poblano", "local_name": "chile poblano", "kind": "substitute",
                   "culinary_use": "Rajas", "summary": "Use fresh peppers.", "clarification": None, "warnings": [],
                   "source_ids": ["web-1"], "alternatives": [{
@@ -76,7 +77,7 @@ class WebIngredientTests(unittest.TestCase):
                       "limitation": "Milder", "source_ids": ["web-1"],
                   }]}
         with (
-            patch("recipe_routes.fetch_web_recipe", return_value=recipe),
+            patch("recipe_routes.fetch_verified_recipe", return_value=recipe),
             patch("recipe_routes.jobs.submit", side_effect=lambda run: run()),
             patch("store_search.TavilySearch.search", return_value=refs) as provider,
             patch("recipe_routes.OllamaClient") as client,

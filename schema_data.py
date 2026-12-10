@@ -9,6 +9,7 @@ class StructuredData(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.documents = []
         self.language = ""
+        self.site_name = ""
         self.social_images = {}
         self.script = None
 
@@ -20,6 +21,8 @@ class StructuredData(HTMLParser):
             name = attrs.get("property") or attrs.get("name")
             if name in {"og:image:secure_url", "og:image", "twitter:image"} and attrs.get("content"):
                 self.social_images.setdefault(name, attrs["content"])
+            elif name == "og:site_name" and not self.site_name:
+                self.site_name = attrs.get("content") or ""
         if tag == "script" and dict(attrs).get("type") == "application/ld+json":
             self.script = []
 

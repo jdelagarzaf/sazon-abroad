@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% from 'components.html' import compact_search_fields %}
-{% from 'recipe_cards.html' import recipe_grid, featured_grid %}
+{% from 'recipe_cards.html' import recipe_grid %}
 {% block content %}
 <section class="home-welcome">
   <div class="home-welcome-copy">
-    <p class="home-route">{{ country_flags.get(values.origin_country, '') }} {{ _(values.origin_country) }} <span aria-hidden="true">→</span> {{ country_flags.get(values.destination_country, '') }} {{ _(values.destination_country) }}</p>
+    <p class="home-route">{{ country_flag(values.origin_country) }} {{ _(country_name(values.origin_country)) }} <span aria-hidden="true">→</span> {{ country_flag(values.destination_country) }} {{ _(country_name(values.destination_country)) }}</p>
     <h1>{{ _("¿Qué se te antoja hoy?") }}</h1>
     <p class="home-intro">{{ _("Tus sabores favoritos, con ingredientes que puedes encontrar cerca de ti.") }}</p>
     <form method="get" action="{{ url_for('find') }}" role="search">
@@ -32,12 +32,6 @@
     </a>
   {% endfor %}
 </nav>
-{% if featured %}
-<section class="home-section" aria-labelledby="home-featured-heading">
-  <div class="section-title"><h2 id="home-featured-heading">{{ _("Un sabor de {country}", country=_(values.origin_country)) }}</h2><a class="text-link" href="{{ url_for('find', mode='recipes') }}">{{ _("Explorar todo") }} <span aria-hidden="true">→</span></a></div>
-  {{ featured_grid(featured) }}
-</section>
-{% endif %}
 <section class="home-trip">
   <div><h2>{{ _("Tu próxima compra") }}</h2>
   <p>{{ _("{count} productos en tu lista", count=shopping_count) if shopping_count else _("Añade los ingredientes de una receta para empezar.") }}</p></div>

@@ -10,11 +10,12 @@ HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 BLOCKS = HEADINGS | {"p", "li", "dd"}
 SKIP = {"head", "script", "style", "noscript", "nav", "aside", "footer", "form", "svg", "template"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
-INGREDIENTS = re.compile(r"^(?:ingredientes|ingredients|ingredienti|zutaten|ingredienten)(?:$| (?:de |del |para |per |for |fur |voor |\d))")
+INGREDIENTS = re.compile(r"^(?:ingredientes|ingredients|ingredienti|zutaten|ingredienten|材料|食材|用料|재료)(?:$| (?:de |del |para |per |for |fur |voor |\d))")
 PREPARATION = re.compile(
     r"^(?:preparacion|procedimiento|instrucciones|elaboracion|pasos|como hacer|como hacerlo|como preparar|como preparlo|"
     r"como prepararlo|modo de preparacion|"
-    r"modo de preparo|preparation|instructions|directions|method|preparazione|procedimento|istruzioni|zubereitung|bereiding)(?: |$)"
+    r"modo de preparo|preparation|instructions|directions|method|preparazione|procedimento|istruzioni|zubereitung|bereiding|"
+    r"作り方|做法|步骤|步驟|만드는 법|조리법)(?: |$)"
 )
 AFTER_PREPARATION = re.compile(
     r"^(?:notas|consejos|recomendaciones|nutricion|informacion nutricional|temas|comentarios|"

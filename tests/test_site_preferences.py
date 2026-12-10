@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -75,20 +76,26 @@ class SitePreferencesTests(unittest.TestCase):
     def test_quick_location_preserves_language_and_returns_to_explore(self):
         self.save_settings(language="it", city="Milano")
         response = self.client.post("/location", data={
-            "csrf": self.session_value("recipe_csrf"), "location_origin_country": "Messico",
-            "location_destination_country": "Germania", "location_city": "Berlin",
+            "csrf": self.session_value("recipe_csrf"), "location_origin_country": "CN",
+            "location_destination_country": "JP", "location_city": "Osaka",
             "return_to": "/busqueda?mode=ingredients&q=Jitomate",
         }, follow_redirects=True)
         self.assertEqual(response.request.args["mode"], "ingredients")
-        self.assertIn("Berlin", response.get_data(as_text=True))
+        self.assertIn("Osaka", response.get_data(as_text=True))
         preferences = self.session_value("preferences")
-        self.assertEqual((preferences["language"], preferences["destination_country"]), ("it", "Alemania"))
+        self.assertEqual((preferences["language"], preferences["destination_country"]), ("it", "Japón"))
+        settings = self.client.get("/settings").get_data(as_text=True)
+        for field in ("quick-origin-country", "quick-destination-country", "origin-country", "destination-country"):
+            select = settings.split(f'<select id="{field}"', 1)[1].split('</select>', 1)[0]
+            self.assertEqual(len(set(re.findall(r'<option value="([A-Z]{2})"', select))), 249)
+            code = "CN" if "origin" in field else "JP"
+            self.assertIn(f'<option value="{code}" selected>', select)
 
     def test_bookmarked_recipe_and_cart_preserve_source_when_settings_change(self):
         self.save_settings()
         url = "https://example.com/pasta"
         recipe = {"url": url, "domain": "example.com", "key": web_recipe_key(url), "title": "Pasta al pomodoro"}
-        with patch("recipe_routes.fetch_web_recipe", return_value={
+        with patch("recipe_routes.fetch_verified_recipe", return_value={
             "title": recipe["title"], "language": "it", "ingredients": ["100 g Parmigiano Reggiano"],
             "steps": ["Grattugia il formaggio."],
         }):

@@ -1,0 +1,62 @@
+{
+  "china": {
+    "title": "Cocina china",
+    "dish": "Mapo tofu",
+    "query": "Chinese",
+    "photo": "cuisines/china.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Authentic_Mapo_Tofu.jpg",
+    "author": "Sichuanfoodlover",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "italy": {
+    "title": "Cocina italiana",
+    "dish": "Pizza Margherita",
+    "query": "Italian",
+    "photo": "cuisines/italy.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pizza_Margherita_stu_spivack.jpg",
+    "author": "stu_spivack",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+  },
+  "spain": {
+    "title": "Cocina española",
+    "dish": "Paella valenciana",
+    "query": "Spanish",
+    "photo": "cuisines/spain.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Paella_Valenciana.jpg",
+    "author": "Pkmink",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "brazil": {
+    "title": "Cocina brasileña",
+    "dish": "Feijoada",
+    "query": "Brazilian",
+    "photo": "cuisines/brazil.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Feijoada_completa.jpg",
+    "author": "Andre Rebeiro",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "japan": {
+    "title": "Cocina japonesa",
+    "dish": "Nigiri",
+    "query": "Japanese",
+    "photo": "cuisines/japan.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Salmon_nigiri_sushi.jpg",
+    "author": "Alpha",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+  },
+  "mexico": {
+    "title": "Cocina mexicana",
+    "dish": "Tacos al pastor",
+    "query": "Mexican",
+    "photo": "cuisines/mexico.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tacos_al_pastor.jpg",
+    "author": "T.Tseng",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/"
+  }
+}

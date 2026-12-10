@@ -22,9 +22,9 @@ Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) 
 
 ## Recetas propias y tiendas
 
-En **My cookbook**, abre una receta guardada para ajustar las porciones, consultar nombres locales y sustituciones o añadir productos a **Shopping list**. También puedes importar un enlace o pegar una receta. Consulta [cómo adaptar una receta guardada](docs/recetas-libres.md).
+En **My cookbook**, abre una receta guardada para ajustar las porciones, consultar nombres locales y sustituciones o añadir productos a **Shopping list**. También puedes importar un enlace a una receta con ingredientes y pasos escritos.
 
-Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Los títulos y los nombres de los ingredientes se conservan. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En el carrito puedes elegir comercios del catálogo italiano o introducir dominios de comercios de otros países.
+Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. Los selectores de país comparten las 249 entradas de [data/countries.json](data/countries.json), con códigos [ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html) y etiquetas de [Unicode CLDR](https://cldr.unicode.org/). La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En la lista de compra puedes elegir comercios del catálogo italiano o introducir dominios de otros países.
 
 La búsqueda web de comercios está preparada para **Tavily**, con caché y límites de uso. Para activarla solo hace falta añadir `TAVILY_API_KEY` a `.env` y reiniciar. La [guía de activación gratuita y opción para estudiantes](docs/comercios.md) explica cómo obtenerla. Los resultados son enlaces candidatos, con stock y envío por comprobar; todavía no hay una consulta real validada con una clave de este proyecto.
 
@@ -83,9 +83,9 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 
 ## Buscar y guardar recetas
 
-El buscador de **Inicio** consulta tus recetas guardadas. Si no encuentra una receta guardada que coincida, busca recetas en internet automáticamente. Los resultados incluyen la foto de su fuente cuando está disponible. Quien ya tiene una coincidencia guardada puede pulsar **Buscar más en internet**. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
+En **Explore**, elige una cocina para buscar su plato destacado o escribe cualquier plato en el buscador. Para mostrar un resultado, la app comprueba que la página publique ingredientes y pasos escritos que se puedan importar. Los resultados incluyen la foto del sitio cuando está disponible. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
 
-En un resultado web, pulsa el marcador **Guardar y adaptar** para importar el nombre del plato, los ingredientes, las cantidades y los pasos publicados que se puedan leer. El editor enlaza la fuente de la preparación. La búsqueda de ingredientes pendientes consulta fuentes web en segundo plano y usa Ollama para proponer equivalentes o sustitutos. Si el sitio no publica los ingredientes en un formato compatible, puedes pegarlos en el editor. Las tarjetas de **My cookbook** y de Inicio abren la copia editable.
+En un resultado web, pulsa el marcador **Guardar y adaptar** para importar el plato a **My cookbook**. La app toma el nombre de la receta publicada y recurre a Ollama si los metadatos solo identifican el sitio. El editor conserva el enlace de origen y busca equivalentes o sustitutos para los ingredientes pendientes en segundo plano.
 
 ## Evaluación histórica
 

@@ -20,8 +20,10 @@
   <a class="recipe-preview-link" href="{{ target }}" aria-labelledby="{{ prefix }}titulo-{{ recipe.key }}"
      {% if not saved %}target="_blank" rel="noopener noreferrer"{% endif %}>
     <div class="recipe-card-media">
-      <img class="recipe-card-photo" src="{{ recipe.photo_url or thumbnail }}" alt="" loading="lazy"
-           decoding="async" referrerpolicy="no-referrer" {% if recipe.photo_url %}data-fallback="{{ thumbnail }}"{% endif %}>
+      {% if recipe.photo_url or not recipe.verified %}
+        <img class="recipe-card-photo" src="{{ recipe.photo_url or thumbnail }}" alt="" loading="lazy"
+             decoding="async" referrerpolicy="no-referrer" {% if recipe.photo_url and not recipe.verified %}data-fallback="{{ thumbnail }}"{% endif %}>
+      {% endif %}
     </div>
     <div class="recipe-card-copy">
       {% if recipe.cuisine %}<p class="recipe-kicker">{{ _(recipe.cuisine) }}</p>{% endif %}
@@ -39,29 +41,5 @@
 {% macro recipe_grid(recipes, saved=false, heading='h3', prefix='') %}
 <ul class="recipe-grid">
   {% for recipe in recipes %}<li>{{ recipe_card(recipe, saved, heading, prefix) }}</li>{% endfor %}
-</ul>
-{% endmacro %}
-
-{% macro featured_grid(recipes) %}
-<ul class="recipe-grid">
-  {% for recipe in recipes %}
-  <li><article class="card recipe-preview">
-    <a class="recipe-preview-link" href="{{ url_for('workspace.featured_recipe', recipe_id=recipe.id) }}">
-      <div class="recipe-card-media"><img class="recipe-card-photo" src="{{ recipe.photo.thumbnail }}" alt="" loading="lazy" decoding="async"></div>
-      <div class="recipe-card-copy">
-        <p class="recipe-kicker">{{ _("Cocina mexicana") }}</p>
-        <h3>{{ recipe.title }}</h3>
-        <p class="recipe-description">{{ recipe.minutes }} min · {{ _("{count} porciones", count=recipe.servings) }}</p>
-        {% if recipe.local_matches %}<p class="match-chip match-direct">{{ _("{count} de {total} con equivalencia local", count=recipe.local_matches, total=recipe.total_ingredients) }}</p>{% endif %}
-      </div>
-    </a>
-    <form class="recipe-bookmark" method="post" action="{{ url_for('workspace.featured_recipe', recipe_id=recipe.id) }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="bookmark-button" aria-label="{{ _('Guardar y adaptar') }} «{{ recipe.title }}»" title="{{ _('Guardar y adaptar') }}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
-      </button>
-    </form>
-  </article></li>
-  {% endfor %}
 </ul>
 {% endmacro %}

@@ -74,7 +74,8 @@ Keep summary to one short sentence about the translation or adaptation, without 
 nutritional claims. Warnings are brief essential cautions, not extra explanations.
 """
 
-LANGUAGE_NAMES = {"es": "Spanish", "it": "Italian", "de": "German", "en": "English", "fr": "French", "pt": "Portuguese"}
+LANGUAGE_NAMES = {"es": "Spanish", "it": "Italian", "de": "German", "en": "English", "fr": "French", "pt": "Portuguese",
+                  "zh": "Chinese", "ja": "Japanese", "ko": "Korean"}
 CONSTRAINT_WORDS = frozenset({"sin", "senza", "without", "ohne", "sans", "sem", "gluten", "lactosa", "lactose", "alergia", "allergy", "allergic", "vegano", "vegana", "vegan"})
 ACTION_WORDS = CONSTRAINT_WORDS | {"para", "per", "for", "pour", "fur", "que", "what", "como", "how", "uso", "usar", "sustituir", "sustituye", "sostituire", "sostituto", "replace", "substitute", "instead"}
 

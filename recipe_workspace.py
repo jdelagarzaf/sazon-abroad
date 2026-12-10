@@ -238,10 +238,9 @@ class DraftStore:
                               (owner,)).fetchall()
         return {draft_id: json.loads(data) for draft_id, data in rows}
 
-    def list(self, owner, *, local_only=False):
+    def list(self, owner):
         with self.connect() as db:
-            local = " AND json_type(data, '$.source_web') IS NULL" if local_only else ""
-            rows = db.execute(f"SELECT data FROM {self.table} WHERE owner=?{local} ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
+            rows = db.execute(f"SELECT data FROM {self.table} WHERE owner=? ORDER BY rowid DESC LIMIT 30", (owner,)).fetchall()
         return [{"id": data["id"], "title": data["title"]} for (raw,) in rows if (data := json.loads(raw))]
 
     def save(self, owner, draft, revision):

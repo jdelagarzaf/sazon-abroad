@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'country_picker.html' import country_picker %}
 {% block title %}{{ _("Configuración · Sazón Abroad") }}{% endblock %}
 {% block content %}
 <section class="space-y-5" aria-labelledby="settings-heading">
@@ -21,11 +22,10 @@
     <fieldset class="space-y-3">
       <legend class="text-xl font-semibold">{{ _("Tu ubicación de compra") }}</legend>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div><label for="origin-country">{{ _("País de origen") }}</label><input id="origin-country" name="origin_country" value="{{ _(values.origin_country) }}" list="settings-countries" maxlength="160" class="w-full" required></div>
-        <div><label for="destination-country">{{ _("País de compra") }}</label><input id="destination-country" name="destination_country" value="{{ _(values.destination_country) }}" list="settings-countries" maxlength="160" class="w-full" required></div>
+        <div>{{ country_picker('origin-country', 'origin_country', _('País de origen'), values.origin_country) }}</div>
+        <div>{{ country_picker('destination-country', 'destination_country', _('País de compra'), values.destination_country) }}</div>
         <div><label for="city">{{ _("Ciudad de compra") }}</label><input id="city" name="city" value="{{ values.city }}" autocomplete="address-level2" maxlength="160" class="w-full" required></div>
       </div>
-      <datalist id="settings-countries">{% for country in countries %}<option value="{{ _(country) }}">{% endfor %}</datalist>
       <p class="text-sm text-muted">{{ _("Al cambiar de ubicación, vuelve a buscar tiendas para tu compra.") }}</p>
     </fieldset>
     <details>

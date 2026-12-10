@@ -17,7 +17,7 @@ class RecipeStepTranslationTests(unittest.TestCase):
         self.client = app.test_client()
         self.client.get("/mi-receta/nueva")
         with self.client.session_transaction() as session:
-            self.owner = session["recipe_owner"]
+            self.owner = session.setdefault("recipe_owner", "translation-owner")
             self.csrf = session["recipe_csrf"]
         draft = extract_recipe("Ingredientes\n75 g chile guajillo\nPreparación\nCuece el chile guajillo durante 10 minutos.")
         draft["context"]["ui_language"] = "en"

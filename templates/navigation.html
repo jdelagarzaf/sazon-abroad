@@ -1,3 +1,4 @@
+{% from 'country_picker.html' import country_picker %}
 {% macro navigation() %}
 {% set links = [
   ('home', _('Inicio'), 'M3 10l9-7 9 7v10h-6v-6H9v6H3z'),
@@ -10,7 +11,6 @@
   <ul>
     {% for endpoint, label, path in links %}
       {% set active = request.endpoint == endpoint
-        or (endpoint == 'find' and request.endpoint == 'workspace.featured_recipe')
         or (endpoint == 'cookbook' and request.endpoint in ['workspace.edit','workspace.new','workspace.web_bookmark']) %}
       <li{% if endpoint == 'settings' %} class="nav-settings"{% endif %}>
         <a href="{{ url_for(endpoint, mode='recipes') if endpoint == 'find' else url_for(endpoint) }}"
@@ -30,19 +30,18 @@
 <details class="site-location">
   <summary>
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-    <span><strong>{{ location.city }}</strong><small>{{ _(location.destination_country) }}</small></span>
+    <span><strong>{{ location.city }}</strong><small>{{ _(country_name(location.destination_country)) }}</small></span>
     <svg class="location-caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
   </summary>
   <form method="post" action="{{ url_for('change_location') }}" class="location-form space-y-3">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="return_to" value="{{ request.full_path }}">
-    <datalist id="location-countries">{% for country in location_countries %}<option value="{{ _(country) }}">{% endfor %}</datalist>
-    {% for key, label in [('origin_country', _('País de origen')), ('destination_country', _('País de compra')), ('city', _('Ciudad de compra'))] %}
-      <div>
-        <label for="quick-{{ key }}">{{ label }}</label>
-        <input id="quick-{{ key }}" name="location_{{ key }}" value="{{ _(location[key]) }}" maxlength="160" class="w-full" required {% if key != 'city' %}list="location-countries"{% else %}autocomplete="address-level2"{% endif %}>
-      </div>
-    {% endfor %}
+    <div>{{ country_picker('quick-origin-country', 'location_origin_country', _('País de origen'), location.origin_country) }}</div>
+    <div>{{ country_picker('quick-destination-country', 'location_destination_country', _('País de compra'), location.destination_country) }}</div>
+    <div>
+      <label for="quick-city">{{ _("Ciudad de compra") }}</label>
+      <input id="quick-city" name="location_city" value="{{ location.city }}" maxlength="160" class="w-full" required autocomplete="address-level2">
+    </div>
     <button class="button" type="submit">{{ _("Cambiar ubicación") }}</button>
   </form>
 </details>

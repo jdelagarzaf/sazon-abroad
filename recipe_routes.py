@@ -14,11 +14,10 @@ from uuid import uuid4
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from adaptation import AdaptationRequest
-from ingredient_views import get_catalog, load_photos
+from ingredient_views import load_photos
 from localization import translate
 from local_model import ModelError, ModelSettings, OllamaClient
 from recipe_discovery import RecipeBookmarks, web_recipe_key
-from recipe_plans import load_recipes, make_plan, resolve_ingredients
 from recipe_steps import StepTranslations, translate_steps
 from recipe_workspace import (DraftStore, LocalJobs, MAX_ROWS, MAX_STEPS_LENGTH, adjust_servings, serving_count,
                               extract_recipe, shopping_list, ingredient_notes, translate_draft, propose_draft)
@@ -30,18 +29,10 @@ from search import normalize
 from site_preferences import has_shopping_preferences, interface_language, recipe_context
 from shopping_plan import STRATEGIES, product_key, purchase_plan
 from shopping_cart import CartStore, add_recipe, cart_items, cart_item_key, MAX_SEARCH_PRODUCTS
-from web_recipe import MAX_WEB_ROWS, WebRecipeError, dish_title, fetch_web_recipe
+from web_recipe import MAX_WEB_ROWS, WebRecipeError, dish_title, fetch_verified_recipe, fetch_web_recipe
 
 workspace = Blueprint("workspace", __name__)
 jobs = LocalJobs()
-WEB_IMPORT_ERRORS = {
-    "unavailable": "El sitio de origen no respondió.",
-    "blocked": "El sitio de origen restringe el acceso a la página.",
-    "ingredients": "La página no contiene una lista de ingredientes que se pueda leer.",
-    "format": "La lista de ingredientes tiene un formato que el editor no pudo procesar.",
-}
-
-
 def session_key():
     configured = os.environ.get("SAZON_SESSION_SECRET")
     if configured:
@@ -95,8 +86,6 @@ def apply_site_context(draft, database, identity):
     changes = recipe_context() if has_shopping_preferences() else {"ui_language": interface_language()}
     if source := draft.get("source_web"):
         changes["source_language"] = source.get("language") or before["source_language"]
-    elif draft.get("featured_recipe"):
-        changes["source_language"] = "es"
     context = {**before, **changes}
     if context == before:
         return draft
@@ -126,7 +115,7 @@ def apply_site_context(draft, database, identity):
 def get_draft(draft_id):
     database, identity = store(), owner()
     draft = database.get(identity, draft_id)
-    if not draft:
+    if not draft or (not draft.get("source_web") and (draft.get("featured_recipe") or draft.get("source_recipe"))):
         abort(404)
     if draft["status"] == "working" and draft.get("job_instance") != jobs.instance:
         revision = draft["revision"]
@@ -215,79 +204,26 @@ def edit_row(row, form):
 
 @workspace.route("/mi-receta/nueva", methods=["GET", "POST"])
 def new():
-    error, raw = None, ""
+    error, url = None, ""
     if request.method == "POST":
         check_csrf()
-        raw = request.form.get("raw", "")
         try:
-            if request.form.get("action") == "import_url":
-                url = bounded(request.form.get("recipe_url", ""), 2000, "URL", True)
-                if not public_url(url):
-                    raise ValueError("Introduce una URL pública de una receta.")
-                identity, key = owner(), web_recipe_key(url)
-                recipe = bookmark_store().get(identity, key)
-                if not recipe:
-                    domain = urlsplit(url).hostname
-                    recipe = {"key": key, "url": url, "domain": domain, "title": request.form.get("title", "")[:120] or domain}
-                    bookmark_store().save(identity, key, recipe)
-                session.permanent = True
-                return import_web_bookmark(recipe, identity)
-            draft = extract_recipe(raw)
-            draft["context"].update(recipe_context())
-            draft["title"] = bounded(request.form.get("title", "") or draft["title"], 120, "título", True)
-            if draft["title"] != "Mi receta":
-                for row in draft["rows"]:
-                    row["use"] = draft["title"][:160]
-            draft = store().create(owner(), draft)
-            session.permanent = True
-            return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
+            url = bounded(request.form.get("recipe_url", ""), 2000, "URL", True)
+            if not public_url(url):
+                raise ValueError("Introduce una URL pública de una receta.")
+            identity, key = owner(), web_recipe_key(url)
+            recipe = bookmark_store().get(identity, key) or {
+                "key": key, "url": url, "domain": urlsplit(url).hostname,
+            }
+            return import_web_bookmark(recipe, identity)
         except ValueError as exc:
             error = str(exc)
-    return render_template("recipe_new.html", error=error, raw=raw, drafts=store().list(owner())), 400 if error else 200
+    return render_template("recipe_new.html", error=error, recipe_url=url), 400 if error else 200
 
 
 @workspace.get("/ayuda/comercios")
 def search_help():
     return render_template("store_help.html")
-
-
-@workspace.route("/explore/recipes/<recipe_id>", methods=["GET", "POST"])
-def featured_recipe(recipe_id):
-    recipe = next((item for item in load_recipes() if item["id"] == recipe_id), None)
-    if not recipe:
-        abort(404)
-    catalog, index = get_catalog()
-    rows = resolve_ingredients(recipe, catalog, index)
-    _, steps = make_plan(recipe, rows, {})
-    context = recipe_context()
-    if request.method == "POST":
-        check_csrf()
-        identity = owner()
-        draft = extract_recipe("Ingredientes\n" + "\n".join(row["name"] for row in rows))
-        draft.update(title=recipe["title"], source_cuisine="Mexicana", source_minutes=recipe["minutes"],
-                     servings=recipe["servings"], original_servings=recipe["servings"], photo_url=recipe["photo"]["thumbnail"],
-                     photo_credit=recipe["photo"], featured_recipe=recipe_id)
-        draft["context"].update(context, source_language="es")
-        add_source_steps(draft, steps)
-        catalog_rows = {item["id"]: item for item in catalog["ingredients"]}
-        for row, item in zip(draft["rows"], rows):
-            entry = catalog_rows[item["id"]]
-            row.update(name=item["name"], amount=item["amount"], use=recipe["title"], catalog_id=item["id"])
-            if context["target_language"] == "it" and entry["name_it"]:
-                row["local_name"] = entry["name_it"]
-            elif context["target_language"] == "es":
-                row["local_name"] = item["name"]
-            if context["target_language"] == "it" and item["choices"]:
-                alternatives = [{"local_name": option["target_name_it"], "reason": option["reason"],
-                                 "limitation": option["limitations"], "amount": option["amount"],
-                                 "source_ids": option["sources"]} for option in item["choices"].values()]
-                row["adaptation"] = {"result": {"alternatives": alternatives, "source_ids": []},
-                                     "sources": catalog["sources"], "model": "Catálogo de Sazón Abroad"}
-        draft_id = sha256(f"{identity}:featured:{recipe_id}".encode()).hexdigest()[:32]
-        draft, _ = store().create_once(identity, draft, draft_id)
-        session.permanent = True
-        return redirect(url_for("workspace.edit", draft_id=draft["id"]), code=303)
-    return render_template("featured_recipe.html", recipe=recipe, rows=rows, steps=steps, context=context, sources=catalog["sources"])
 
 
 def web_draft_id(identity, recipe_key):
@@ -345,19 +281,20 @@ def recipe_use(title, cuisine):
     return (f"{title} · {cuisine}" if cuisine else title)[:160]
 
 
-def save_web_draft(database, identity, recipe, raw, title, *, source=None):
-    draft = extract_recipe(raw, max_rows=MAX_WEB_ROWS)
+def save_web_draft(database, identity, recipe, source):
+    try:
+        draft = extract_recipe("Ingredientes\n" + "\n".join(source["ingredients"]), max_rows=MAX_WEB_ROWS)
+    except ValueError:
+        raise WebRecipeError("La lista de ingredientes tiene un formato que el editor no pudo procesar.", "format") from None
     draft["context"].update(recipe_context())
-    draft["title"] = bounded(title or draft["title"], 120, "título", True)
-    source = source or {}
+    draft["title"] = source["title"]
     draft["source_web"] = {"url": recipe["url"], "domain": recipe["domain"], "details_checked": True}
     language, cuisine = source.get("language"), source.get("cuisine", "")
     draft["source_yield"] = source.get("yield", "")
     draft["source_cuisine"] = cuisine
     draft["source_minutes"] = source.get("minutes")
     draft["photo_url"] = source.get("photo_url") or recipe.get("photo_url")
-    if not draft["steps"]:
-        add_source_steps(draft, source.get("steps", []))
+    add_source_steps(draft, source["steps"])
     if language:
         draft["context"]["source_language"] = language
         draft["source_web"]["language"] = language
@@ -370,10 +307,7 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
             row["local_name"] = row["name"]
     draft_id = web_draft_id(identity, recipe["key"])
     draft, created = database.create_once(identity, draft, draft_id)
-    if created:
-        bookmark_store().update_preview(identity, recipe["key"], title=draft["title"],
-                                        photo_url=draft["photo_url"], cuisine=cuisine, minutes=draft["source_minutes"],
-                                        servings=serving_count(draft["source_yield"]))
+    save_bookmark(identity, recipe, draft, update=created)
     pending = {row["id"] for row in draft["rows"] if not row.get("local_name")}
     if created and pending:
         adapt = ingredient_adapter()
@@ -390,21 +324,23 @@ def save_web_draft(database, identity, recipe, raw, title, *, source=None):
     return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
 
 
+def save_bookmark(identity, recipe, draft, *, update=False):
+    bookmarks = bookmark_store()
+    preview = {"title": draft["title"], "photo_url": draft.get("photo_url"), "cuisine": draft.get("source_cuisine"),
+               "minutes": draft.get("source_minutes"), "servings": serving_count(draft.get("source_yield"))}
+    bookmarks.save(identity, recipe["key"], {**recipe, **preview})
+    if update:
+        bookmarks.update_preview(identity, recipe["key"], **preview)
+    session.permanent = True
+
+
 def import_web_bookmark(recipe, identity):
     database = store()
     draft_id = web_draft_id(identity, recipe["key"])
-    if database.get(identity, draft_id):
+    if draft := database.get(identity, draft_id):
+        save_bookmark(identity, recipe, draft)
         return redirect(url_for("workspace.edit", draft_id=draft_id), code=303)
-    try:
-        source = fetch_web_recipe(recipe["url"])
-        raw = "Ingredientes\n" + "\n".join(source["ingredients"])
-        title = source["title"] or dish_title(recipe["title"])
-        return save_web_draft(database, identity, recipe, raw, title, source=source)
-    except WebRecipeError as error:
-        reason = error.reason
-    except ValueError:
-        reason = "format"
-    return redirect(url_for("workspace.web_bookmark", recipe_key=recipe["key"], manual=1, reason=reason), code=303)
+    return save_web_draft(database, identity, recipe, fetch_verified_recipe(recipe["url"]))
 
 
 def refresh_saved_web_details(draft):
@@ -458,23 +394,13 @@ def web_bookmark(recipe_key):
     draft_id = web_draft_id(identity, recipe_key)
     if database.get(identity, draft_id):
         return redirect(url_for("workspace.edit", draft_id=draft_id), code=303 if request.method == "POST" else 302)
-    if request.method == "GET" and request.args.get("manual") != "1":
+    if request.method == "POST" and request.form.get("action") != "import":
+        abort(400)
+    try:
         return import_web_bookmark(recipe, identity)
-    raw, error = "", None
-    if request.method == "POST":
-        if request.form.get("action") == "import":
-            return import_web_bookmark(recipe, identity)
-        raw = request.form.get("raw", "")
-        try:
-            return save_web_draft(database, identity, recipe, raw, request.form.get("title", recipe["title"][:120]))
-        except ValueError as exc:
-            error = str(exc)
-    failure = None
-    if request.args.get("manual") == "1":
-        failure = WEB_IMPORT_ERRORS.get(request.args.get("reason"), WEB_IMPORT_ERRORS["ingredients"])
-    alternate_query = recipe["title"].split(":", 1)[0].split(" | ", 1)[0][:160]
-    return render_template("recipe_new.html", raw=raw, error=error, web_recipe=recipe,
-                           import_failure=failure, alternate_query=alternate_query), 400 if error else 200
+    except WebRecipeError as error:
+        return render_template("recipe_new.html", error=str(error), web_recipe=recipe,
+                               alternate_query=dish_title(recipe["title"], site_names=(recipe["domain"],)))
 
 
 @workspace.route("/mi-receta/<draft_id>", methods=["GET", "POST"])
@@ -904,4 +830,6 @@ def delete(draft_id):
         abort(409, "Espera a que termine la tarea antes de borrar.")
     with store().connect() as db:
         db.execute("DELETE FROM drafts WHERE id=? AND owner=?", (draft_id, owner()))
-    return redirect(url_for("workspace.new"), code=303)
+    if source := draft.get("source_web"):
+        bookmark_store().remove(owner(), web_recipe_key(source["url"]))
+    return redirect(url_for("cookbook"), code=303)

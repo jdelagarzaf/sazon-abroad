@@ -1,5 +1,6 @@
 """Web recipe search and browser-scoped recipe bookmarks."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -7,21 +8,9 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from search import document_tokens, normalize
-from store_search import TavilySearch, WebSearchCache, public_url
-from web_recipe import recipe_image
-
-
-def saved_recipe_matches(recipes, query):
-    terms = document_tokens(normalize(query)) - {"receta", "recetas", "recipe", "recipes"}
-    if not terms:
-        return []
-    matches = []
-    for recipe in recipes:
-        words = document_tokens(normalize(f'{recipe["title"]} {recipe.get("cuisine", "")}'))
-        if all(term in words or (len(term) >= 3 and any(word.startswith(term) for word in words)) for term in terms):
-            matches.append(recipe)
-    return matches
+from recipe_workspace import serving_count
+from store_search import TavilySearch, WebSearchCache
+from web_recipe import WebRecipeError, fetch_verified_recipe, recipe_page_url
 
 
 def web_recipe_key(url):
@@ -37,24 +26,40 @@ def search_web_recipes(query, path=None):
     cache, provider = WebSearchCache(path), TavilySearch()
     # Give the search engine the original text first, including its script and recipe terms.
     fallback = f"{query} (receta OR recipe OR recette OR Rezept OR ricetta OR receita)"
+    checked = set()
     for provider_query in (query, fallback):
         response = cache.cached_search(f"tavily-recipe-v5:{provider_query.casefold()}",
                                        provider_query, provider, commercial=False)
-        results = {}
+        candidates = {}
         for hit in response["results"]:
             url = hit["url"]
-            if not public_url(url):
+            if not recipe_page_url(url):
                 continue
-            title = " ".join(hit["title"].split())
             key = web_recipe_key(url)
-            results.setdefault(key, {
-                "key": key, "url": url, "domain": hit["domain"], "title": title or hit["domain"],
-                "description": " ".join(hit["snippet"].split())[:360],
-                "photo_url": recipe_image(hit.get("images")),
-            })
-        if results:
-            return list(results.values())
+            if key not in checked:
+                candidates.setdefault(key, hit)
+        if not candidates:
+            continue
+        checked.update(candidates)
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(verified_card, candidates.items()))
+        if cards := [card for card in results if card]:
+            return cards
     return []
+
+
+def verified_card(candidate):
+    key, hit = candidate
+    try:
+        recipe = fetch_verified_recipe(hit["url"])
+    except WebRecipeError:
+        return None
+    return {
+        "key": key, "url": hit["url"], "domain": hit["domain"], "title": recipe["title"],
+        "description": " ".join(hit["snippet"].split())[:360],
+        "photo_url": recipe.get("photo_url"), "cuisine": recipe.get("cuisine"),
+        "minutes": recipe.get("minutes"), "servings": serving_count(recipe.get("yield")), "verified": True,
+    }
 
 
 class RecipeBookmarks:

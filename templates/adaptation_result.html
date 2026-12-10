@@ -12,7 +12,7 @@
   {% set labels = {'same_ingredient': _('Mismo ingrediente'), 'descriptive': _('Cómo buscar el original'), 'substitute': _('Adaptación para este uso'), 'no_proposal': _('Sin propuesta suficiente')} %}
   <section class="mt-8 space-y-4" aria-labelledby="adapt-result-heading">
     <article class="adapt-panel ingredient-summary space-y-3 rounded-2xl border border-line bg-surface p-5">
-      <p class="text-sm font-semibold text-brand">{{ labels[result.kind] }} · {{ _(values.destination_country) }}</p>
+      <p class="text-sm font-semibold text-brand">{{ labels[result.kind] }} · {{ _(country_name(values.destination_country)) }}</p>
       <h2 id="adapt-result-heading">{{ result.original_name }}{% if result.local_name %} → {{ result.local_name }}{% endif %}</h2>
       {% if result.culinary_use %}<p class="text-sm"><strong>{{ _("Uso:") }}</strong> {{ result.culinary_use }}</p>{% endif %}
       {% if result.clarification %}<p class="notice"><strong>{{ _("Para continuar:") }}</strong> {{ result.clarification }}</p>{% endif %}

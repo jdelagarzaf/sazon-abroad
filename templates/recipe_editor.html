@@ -6,7 +6,7 @@
   <div class="space-y-3">
     {% if draft.source_cuisine %}<p class="recipe-kicker">{{ _(draft.source_cuisine) }}</p>{% endif %}
     <h1>{{ recipe_title }}</h1>
-    <p class="text-sm text-muted">{{ _(draft.context.origin_country) }} → {{ _(draft.context.destination_country) }} · {{ draft.context.city }}</p>
+    <p class="text-sm text-muted">{{ _(country_name(draft.context.origin_country)) }} → {{ _(country_name(draft.context.destination_country)) }} · {{ draft.context.city }}</p>
     {% if draft.source_minutes or draft.source_yield %}<p class="text-sm text-muted">{{ draft.source_minutes ~ ' min' if draft.source_minutes else '' }}{{ ' · ' if draft.source_minutes and draft.source_yield else '' }}{{ draft.source_yield or '' }}</p>{% endif %}
     <button type="button" class="recipe-secondary-button" data-open-dialog="recipe-settings" {% if working %}disabled{% endif %}>{{ _("Ajustes de la receta") }}</button>
   </div>
@@ -17,7 +17,7 @@
 <dl class="recipe-summary-grid">
   <div><dt>{{ _("Equivalencias locales") }}</dt><dd>{{ direct_matches }} / {{ draft.rows|length }}</dd></div>
   <div><dt>{{ _("Sustituciones elegidas") }}</dt><dd>{{ substitutions }}</dd></div>
-  <div><dt>{{ _("Adaptación para") }}</dt><dd>{{ _(draft.context.destination_country) }}</dd></div>
+  <div><dt>{{ _("Adaptación para") }}</dt><dd>{{ _(country_name(draft.context.destination_country)) }}</dd></div>
 </dl>
 <div class="recipe-primary-actions">
   <form method="post" action="{{ url_for('workspace.cart_add', draft_id=draft.id) }}">{{ hidden(draft) }}<button class="button recipe-send" {% if working or not shopping %}disabled{% endif %}>{{ cart_icon() }} {{ _("Añadir todos al carrito") }}</button></form>
@@ -62,16 +62,20 @@
           {% elif product %}<span class="match-chip match-direct">{{ _("Nombre local") }}</span>
           {% elif row.get('adaptation') and row.adaptation.result.alternatives %}<span class="match-chip match-substitute">{{ _("Hay sustituciones sugeridas") }}</span>
           {% else %}<span class="match-chip match-pending">{{ _("Propuesta pendiente") }}</span>{% endif %}
-          <details class="ingredient-actions">
-            <summary>{{ _("Opciones") }}</summary>
+          <button type="button" class="ingredient-menu-trigger" popovertarget="ingredient-actions-{{ row.id }}"
+                  aria-label="{{ _('Opciones de {ingredient}', ingredient=row.name) }}">
+            {{ _("Opciones") }}
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
+          </button>
+          <div class="ingredient-actions" id="ingredient-actions-{{ row.id }}" popover="auto">
             {% if not working %}
               <button type="button" data-open-dialog="ingredient-{{ row.id }}">{{ _("Ver detalles") }} / {{ _("Editar") }}</button>
               <form method="post">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button name="action" value="row_regenerate">{{ _("Regenerar propuesta") }}</button></form>
               {% if product %}<form method="post" action="{{ url_for('workspace.cart_add', draft_id=draft.id) }}">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button aria-label="{{ _('Añadir') }} {{ product }} {{ _('al carrito') }}">{{ _("Añadir al carrito") }}</button></form>{% endif %}
               {% if draft.rows|length > 1 %}<form method="post">{{ hidden(draft) }}<input type="hidden" name="row" value="{{ row.id }}"><button name="action" value="row_remove">{{ _("Quitar") }}</button></form>{% endif %}
             {% endif %}
-            <a class="text-link" href="{{ manual_search(product or row.name, draft.context.city, draft.context.destination_country, draft.context.target_language) }}" target="_blank" rel="noopener noreferrer">{{ _("Buscar producto") }} ↗</a>
-          </details>
+            <a href="{{ manual_search(product or row.name, draft.context.city, draft.context.destination_country, draft.context.target_language) }}" target="_blank" rel="noopener noreferrer">{{ _("Buscar producto") }} ↗</a>
+          </div>
         </div>
       </li>
     {% endfor %}
@@ -123,7 +127,7 @@
     <div class="recipe-dialog-body">{% if dialog_id == row_id and error %}<p class="essential-note mb-4" role="alert">{{ _(error) }}</p>{% endif %}
     {% set search_term = row.get('selected_name') or row.get('local_name') %}
     {% if search_term %}
-      {% set phrases = {'it': 'Avete questo prodotto: {term}?', 'es': '¿Tienen este producto: {term}?', 'en': 'Do you carry {term}?', 'de': 'Haben Sie dieses Produkt: {term}?', 'fr': 'Vendez-vous ce produit : {term} ?', 'pt': 'Tem este produto: {term}?'} %}
+      {% set phrases = {'it': 'Avete questo prodotto: {term}?', 'es': '¿Tienen este producto: {term}?', 'en': 'Do you carry {term}?', 'de': 'Haben Sie dieses Produkt: {term}?', 'fr': 'Vendez-vous ce produit : {term} ?', 'pt': 'Tem este produto: {term}?', 'zh': '你们有{term}吗？', 'ja': '{term}はありますか？', 'ko': '{term}이 있나요?'} %}
       <div class="notice mb-4"><p class="text-sm font-semibold">{{ _("Qué preguntar en la tienda") }}</p>
         <p lang="{{ draft.context.target_language }}">{{ phrases.get(draft.context.target_language, '{term}').format(term=search_term) }}</p>
       </div>

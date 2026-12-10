@@ -1,21 +1,31 @@
 (() => {
+  const placePopover = (button, panel, alignEnd = false) => {
+    const anchor = button.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const x = alignEnd ? anchor.right - box.width : anchor.left;
+    const left = Math.max(8, Math.min(x, viewport.clientWidth - box.width - 8));
+    const below = anchor.bottom + 8;
+    const top = below + box.height <= viewport.clientHeight - 8 ? below : Math.max(8, anchor.top - box.height - 8);
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+  };
+  const followTrigger = (button, panel, alignEnd = false) => {
+    const update = () => {
+      if (panel.matches(':popover-open')) placePopover(button, panel, alignEnd);
+    };
+    panel.addEventListener('toggle', update);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, { passive: true });
+  };
   document.querySelectorAll('[data-ingredient-note]').forEach(button => {
     const panel = document.getElementById(button.getAttribute('popovertarget'));
     let dismiss;
-    const position = () => {
-      const anchor = button.getBoundingClientRect();
-      const box = panel.getBoundingClientRect();
-      const viewport = document.documentElement;
-      const left = Math.max(8, Math.min(anchor.left, viewport.clientWidth - box.width - 8));
-      const below = anchor.bottom + 8;
-      const top = below + box.height <= viewport.clientHeight - 8 ? below : Math.max(8, anchor.top - box.height - 8);
-      panel.style.left = `${left}px`;
-      panel.style.top = `${top}px`;
-    };
+    followTrigger(button, panel);
     const show = () => {
       clearTimeout(dismiss);
       if (!panel.matches(':popover-open')) panel.showPopover();
-      position();
+      placePopover(button, panel);
     };
     const later = () => {
       dismiss = setTimeout(() => {
@@ -33,10 +43,14 @@
     panel.addEventListener('toggle', () => {
       const opened = panel.matches(':popover-open');
       button.setAttribute('aria-expanded', String(opened));
-      if (opened) position();
     });
-    window.addEventListener('resize', () => { if (panel.matches(':popover-open')) position(); });
-    window.addEventListener('scroll', () => { if (panel.matches(':popover-open')) position(); }, { passive: true });
+  });
+  document.querySelectorAll('.ingredient-menu-trigger').forEach(button => {
+    const panel = document.getElementById(button.getAttribute('popovertarget'));
+    followTrigger(button, panel, true);
+    panel.addEventListener('click', event => {
+      if (event.target.closest('a')) panel.hidePopover();
+    });
   });
   const dialogs = document.querySelectorAll('.recipe-dialog');
   const open = (dialog) => {
@@ -45,7 +59,14 @@
     document.documentElement.classList.add('recipe-modal-open');
   };
   document.querySelectorAll('[data-open-dialog]').forEach(button => {
-    button.addEventListener('click', () => open(document.getElementById(button.dataset.openDialog)));
+    button.addEventListener('click', () => {
+      const menu = button.closest('.ingredient-actions');
+      if (menu) {
+        menu.hidePopover();
+        menu.previousElementSibling.focus({ preventScroll: true });
+      }
+      open(document.getElementById(button.dataset.openDialog));
+    });
   });
   dialogs.forEach(dialog => {
     dialog.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => dialog.close()));

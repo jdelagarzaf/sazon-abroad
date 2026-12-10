@@ -1,0 +1,10 @@
+{% macro country_picker(field_id, name, label, value) %}
+{% set selected = country_code(value) %}
+<label for="{{ field_id }}">{{ label }}</label>
+<select id="{{ field_id }}" name="{{ name }}" class="w-full" required>
+  <option value="" disabled{% if not selected %} selected{% endif %}>{{ _("Selecciona un país") }}</option>
+  {% for code, country in country_options() %}
+  <option value="{{ code }}"{% if code == selected %} selected{% endif %}>{{ country }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}

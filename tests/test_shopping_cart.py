@@ -170,8 +170,9 @@ class CartTests(unittest.TestCase):
                       selected_amount='600 g de tomatillos escurridos',
                       adaptation={'result': {'alternatives': [{'adjustment': adjustment}]}})
         recipe = DraftStore(self.path).create(self.owner, draft)
-        self.add(recipe, tomato['id'])
         cart = self.carts.current(self.owner)
+        cart, _, _ = add_recipe(cart, recipe, tomato['id'])
+        cart = self.carts.save(self.owner, cart, cart['revision'])
         self.assertIn('Tomatillos interi in scatola', self.client.get('/mi-carrito').get_data(as_text=True))
         self.assertEqual(cart_items(cart)[0]['amount'], '600 g de tomatillos escurridos')
         self.assertIn(adjustment, cart_items(cart)[0]['notes'])
