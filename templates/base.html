@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Sazón Abroad{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='editorial/market-engraving.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Fraunces:opsz,wght@9..144,400..700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&amp;display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="{{ url_for('static', filename='recipe-photos.js') }}" defer></script>
 </head>
 {% from 'navigation.html' import navigation, location_selector with context %}
-<body class="site-layout">
+<body class="site-layout" data-origin="{{ country_code(preferences().origin_country) or '' }}">
   <header class="site-navigation">
     <a class="site-brand" href="{{ url_for('home') }}">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h16a8 8 0 0 1-16 0Zm4 7h8M9 10c-2-2 2-3 0-5m5 5c-2-2 2-3 0-5"/></svg>
-      <span>Sazón Abroad</span>
+      <span>Sazón <em>Abroad</em></span>
     </a>
     {{ location_selector() }}
     {{ navigation() }}

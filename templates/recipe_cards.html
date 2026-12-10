@@ -16,7 +16,7 @@
 {% macro recipe_card(recipe, saved=false, heading='h3', prefix='') %}
 {% set thumbnail = recipe_thumbnail_url(recipe) %}
 {% set target = url_for('workspace.web_bookmark', recipe_key=recipe.key) if saved else recipe.url %}
-<article id="{{ prefix }}receta-{{ recipe.key }}" class="card recipe-preview">
+<article id="{{ prefix }}receta-{{ recipe.key }}" class="recipe-preview">
   <a class="recipe-preview-link" href="{{ target }}" aria-labelledby="{{ prefix }}titulo-{{ recipe.key }}"
      {% if not saved %}target="_blank" rel="noopener noreferrer"{% endif %}>
     <div class="recipe-card-media">

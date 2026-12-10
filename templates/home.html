@@ -5,7 +5,7 @@
 <section class="home-welcome">
   <div class="home-welcome-copy">
     <p class="home-route">{{ country_flag(values.origin_country) }} {{ _(country_name(values.origin_country)) }} <span aria-hidden="true">→</span> {{ country_flag(values.destination_country) }} {{ _(country_name(values.destination_country)) }}</p>
-    <h1>{{ _("¿Qué se te antoja hoy?") }}</h1>
+    <h1>{{ _("¿Qué se te") }} <em>{{ _("antoja hoy?") }}</em></h1>
     <p class="home-intro">{{ _("Tus sabores favoritos, con ingredientes que puedes encontrar cerca de ti.") }}</p>
     <form method="get" action="{{ url_for('find') }}" role="search">
       <input type="hidden" name="mode" value="auto">
@@ -16,7 +16,9 @@
       {% for query, mode in examples %}<li><a href="{{ url_for('find', q=query, mode=mode) }}">{{ _(query) }}</a></li>{% endfor %}
     </ul>
   </div>
-  <div class="home-welcome-photo" aria-hidden="true"><img src="{{ url_for('static', filename='inicio-fondo.png') }}" alt="" fetchpriority="high"></div>
+  <figure class="home-welcome-photo" aria-hidden="true">
+    <img class="home-hero-image" src="{{ url_for('static', filename='editorial/market-hero.jpg') }}" alt="" fetchpriority="high">
+  </figure>
 </section>
 <nav class="home-shortcuts" aria-label="{{ _('Qué puedes encontrar') }}">
   {% set features = [
@@ -27,15 +29,15 @@
   {% for title, description, href, kind, icon in features %}
     <a class="home-shortcut home-shortcut--{{ kind }}" href="{{ href }}">
       <span class="home-shortcut-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icon }}"/></svg></span>
-      <span><strong>{{ title }}</strong><small>{{ description }}</small></span>
-      <span class="home-shortcut-arrow" aria-hidden="true">↗</span>
+      <span class="home-shortcut-copy"><strong>{{ title }}</strong><small>{{ description }}</small></span>
+      <span class="home-shortcut-arrow" aria-hidden="true">→</span>
     </a>
   {% endfor %}
 </nav>
 <section class="home-trip">
   <div><h2>{{ _("Tu próxima compra") }}</h2>
   <p>{{ _("{count} productos en tu lista", count=shopping_count) if shopping_count else _("Añade los ingredientes de una receta para empezar.") }}</p></div>
-  <a class="button button-secondary" href="{{ url_for('workspace.cart') }}">{{ _("Ver lista de compra") }} <span aria-hidden="true">→</span></a>
+  <a class="text-link" href="{{ url_for('workspace.cart') }}">{{ _("Ver lista de compra") }} <span aria-hidden="true">→</span></a>
 </section>
 {% if recent %}
 <section class="home-section" aria-labelledby="home-recent-heading">
@@ -44,11 +46,11 @@
 </section>
 {% endif %}
 <section id="recetas-guardadas" class="home-section" aria-labelledby="home-recipes-heading">
-  <div class="section-title"><h2 id="home-recipes-heading">{{ _("Mi recetario") }}</h2><a class="text-link" href="{{ url_for('cookbook') }}">{{ _("Ver todas") }} <span aria-hidden="true">→</span></a></div>
+  <div class="section-title"><h2 id="home-recipes-heading" class="editorial-heading">{{ _("Mi recetario") }}</h2><a class="text-link" href="{{ url_for('cookbook') }}">{{ _("Ver todas") }} <span aria-hidden="true">→</span></a></div>
   {% if recipes %}
     {{ recipe_grid(recipes, saved=true) }}
   {% else %}
-    <div class="notice flex flex-wrap items-center justify-between gap-3">
+    <div class="editorial-empty">
       <p>{{ _("Guarda una receta que quieras volver a cocinar.") }}</p>
       <a class="text-link" href="{{ url_for('workspace.new') }}">{{ _("Importar receta") }}</a>
     </div>
