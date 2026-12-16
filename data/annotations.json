@@ -112,6 +112,10 @@
       "label": "Caseificio La Piana · Ficha del primo sale de vaca",
       "url": "https://www.dolciariamanna.it/wp-content/uploads/2024/03/LA-PIANA-Primo-sale.pdf"
     },
+    "insalata_primosale": {
+      "label": "Ornella Scofano · Insalata con primosale",
+      "url": "https://blog.giallozafferano.it/ricettechepassione/insalata-con-primosale/"
+    },
     "pecorino_romano": {
       "label": "Consorzio del Pecorino Romano · Características",
       "url": "https://www.pecorinoromano.com/pecorino-romano/caratteristiche"
@@ -401,6 +405,8 @@
       "reference_kind": "description"
     },
     "queso_oaxaca": {
+      "aliases_en": ["Oaxaca cheese", "Oaxacan cheese", "Oaxacan string cheese"],
+      "dish_choices": {"quesadillas": "Quesadillas", "ensalada": "Ensalada"},
       "reference_it": "formaggio messicano a pasta filata (quesillo)",
       "reference_kind": "description",
       "sources": [
@@ -1267,6 +1273,21 @@
       ]
     },
     {
+      "from": "queso_oaxaca",
+      "to": "primo_sale",
+      "type": "culinary_substitute",
+      "use": "ensalada",
+      "target_name_it": "Primo sale di latte vaccino",
+      "target_name_es": "Primo sale de vaca",
+      "context": "Servir en ensalada.",
+      "reason": "En una ensalada fría, el primo sale aporta un sabor suave y conserva su forma en cubos.",
+      "adaptation": "Córtalo en cubos pequeños y añádelo justo antes de servir.",
+      "limitations": "El primo sale no se separa en hebras como el quesillo. Esta opción es para servir en frío.",
+      "verification": "source_supported",
+      "evidence": "inferred",
+      "sources": ["bayless_quesillo", "primosale_vaccino", "insalata_primosale"]
+    },
+    {
       "from": "queso_panela",
       "to": "primo_sale",
       "type": "culinary_substitute",
@@ -1667,6 +1688,8 @@
       "aliases": [
         "quesadilla",
         "quesadillas",
+        "a quesadilla",
+        "una quesadilla",
         "fundir en quesadillas",
         "fondere nelle quesadillas"
       ]
@@ -1676,7 +1699,16 @@
       "aliases": [
         "ensalada",
         "ensaladas",
-        "insalata"
+        "insalata",
+        "insalate",
+        "una ensalada",
+        "una insalata",
+        "salad",
+        "salads",
+        "a salad",
+        "cold salad",
+        "ensalada fría",
+        "insalata fredda"
       ]
     },
     "frijoles_de_olla": {

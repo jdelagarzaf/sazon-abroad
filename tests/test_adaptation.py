@@ -47,6 +47,49 @@ class AdaptationTests(unittest.TestCase):
     def adapt(self, context=None):
         return self.service.adapt(context or self.context, self.catalog, self.index, self.client)
 
+    def test_exact_dish_choices_separate_the_original_from_italian_substitutes(self):
+        context = AdaptationRequest("queso Oaxaca", ui_language="en")
+        with patch("adaptation.web_ingredient_evidence") as web:
+            plain = self.service.adapt_web(context, self.client)
+            self.assertEqual(plain["dish_choices"], ["Quesadillas", "Salad"])
+            self.assertTrue(plain["name_only"])
+            self.assertEqual(plain["result"]["alternatives"], [])
+            for name, dish, expected in [
+                ("queso Oaxaca", "quesadillas", ["Mozzarella", "Scamorza bianca"]),
+                ("quesillo", "ensalada", ["Primo sale di latte vaccino"]),
+                ("Oaxaca cheese for a salad", "", ["Primo sale di latte vaccino"]),
+                ("queso de Oaxaca para quesadillas", "", ["Mozzarella", "Scamorza bianca"]),
+                ("formaggio Oaxaca per insalata", "", ["Primo sale di latte vaccino"]),
+            ]:
+                with self.subTest(name=name, dish=dish):
+                    response = self.service.adapt_web(replace(context, query=name, culinary_use=dish), self.client)
+                    result = response["result"]
+                    self.assertEqual(response["evidence_status"], "catalog")
+                    self.assertEqual(result["kind"], "substitute")
+                    self.assertEqual(result["local_name"], plain["result"]["local_name"])
+                    self.assertEqual([a["local_name"] for a in result["alternatives"]], expected)
+                    self.assertTrue(result["alternatives"][0]["adjustment"])
+                    for option in result["alternatives"]:
+                        self.assertTrue(set(option["source_ids"]) <= response["sources"].keys())
+            web.assert_not_called()
+            self.client.generate.assert_not_called()
+
+    def test_unmatched_or_restricted_dishes_keep_the_normal_web_path(self):
+        context = AdaptationRequest("queso Oaxaca", culinary_use="ensalada")
+        for changes in [
+            {"restrictions": "vegano"}, {"preparation": "ahumado"},
+            {"culinary_use": "salad without dairy"}, {"culinary_use": "tacos"},
+            {"query": "queso Oaxaca para quesadillas"}, {"query": "queso Oaxaca sin lactosa"},
+            {"query": "queso panela"}, {"query": "queso Oaxca"},
+            {"destination_country": "Francia"}, {"target_language": "de"},
+        ]:
+            with self.subTest(changes=changes), patch("adaptation.web_ingredient_evidence") as web, \
+                    patch.object(self.service, "_generate") as generate:
+                request = replace(context, **changes)
+                self.service.adapt_web(request, self.client)
+                web.assert_called_once_with(request, None, identity_only=False)
+                generate.assert_called_once_with(request, web.return_value, self.client)
+
     def test_unknown_ingredient_reaches_model_without_catalog_id(self):
         result = self.adapt()
         self.assertEqual(result["result"]["local_name"], "foglie di curry")
@@ -332,6 +375,25 @@ class TransportTests(unittest.TestCase):
 class AdaptationRouteTests(unittest.TestCase):
     def setUp(self):
         self.browser = spanish_client()
+
+    def test_dish_buttons_use_localized_labels_and_switch_the_visible_options(self):
+        for lang, salad, adjustment in [
+            ("es", "Ensalada", "Córtalo en cubos"),
+            ("it", "Insalata", "Taglialo a cubetti"),
+            ("en", "Salad", "Cut it into small cubes"),
+        ]:
+            with self.subTest(lang=lang), self.browser.session_transaction() as session:
+                session["preferences"] = {"language": lang}
+            form = {"mode": "adapt", "q": "Queso Oaxaca"}
+            initial = self.browser.post("/busqueda", data=form).get_data(as_text=True)
+            self.assertIn(f'name="culinary_use" value="{salad}" aria-pressed="false"', initial)
+            cold = self.browser.post("/busqueda", data={**form, "culinary_use": salad}).get_data(as_text=True)
+            self.assertIn(f'value="{salad}" aria-pressed="true"', cold)
+            self.assertIn(adjustment, cold)
+            self.assertNotIn("Scamorza bianca", cold)
+            hot = self.browser.post("/busqueda", data={**form, "culinary_use": "Quesadillas"}).get_data(as_text=True)
+            self.assertIn("Scamorza bianca", hot)
+            self.assertNotIn("Primo sale di latte vaccino", hot)
 
     def test_get_does_not_generate_and_existing_pages_work(self):
         with patch("app.OllamaClient") as client, patch("app.search_web_recipes") as web:

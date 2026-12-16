@@ -40,7 +40,9 @@ Mantén la clave en tu entorno local. El repositorio excluye `.env`, las bases d
 
 En **Explore → Ingredients**, escribe el ingrediente y pulsa **Find ingredients**. La app consulta fuentes web y Ollama propone nombres locales o sustitutos. **Advanced search** permite añadir el uso, la presentación y las restricciones. Puedes cambiar de país y ciudad desde el selector de ubicación. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
 
-Por ejemplo, busca `queso Oaxaca` y especifica `quesadillas` o `ensalada`. En las dos consultas de la prueba de diciembre, el sistema devolvió «formaggio Oaxaca» sin sugerir sustitutos. El contexto permite explicar qué propiedades buscas, aunque el modelo puede limitarse a traducir el nombre.
+Con México como origen e Italia como destino, busca `queso Oaxaca` y elige **Quesadillas** o **Salad**. Para quesadillas, el catálogo propone mozzarella y scamorza bianca. Para una ensalada fría, propone primo sale di latte vaccino. También puedes escribir `quesillo para quesadillas` u `Oaxaca cheese for a salad`.
+
+En la prueba inicial, el modelo solo tradujo el nombre del queso. Ahora estas sugerencias proceden del catálogo culinario local, incluyen referencias y siguen pendientes de revisión culinaria. Si indicas restricciones, una presentación específica u otro uso, la aplicación recurre a la búsqueda web y a Ollama.
 
 ## Evaluación de la lista de compra
 

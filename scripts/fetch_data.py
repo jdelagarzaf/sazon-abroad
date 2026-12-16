@@ -124,6 +124,16 @@ def build_catalog(rows, annotations, entities):
             "sources": ingredient_sources,
             "verification": verification,
         }
+        if local.get("aliases_en"):
+            record["aliases_en"] = local["aliases_en"]
+        if local.get("dish_choices"):
+            for use in local["dish_choices"]:
+                if use not in annotations["uses"] or not any(
+                    r["from"] == ingredient_id and r["use"] == use and r["type"] == "culinary_substitute"
+                    for r in annotations["relations"]
+                ):
+                    raise ValueError(f"{ingredient_id}: uso sin sustitución ({use}).")
+            record["dish_choices"] = local["dish_choices"]
         properties = local.get("properties", {})
         for name, property_data in properties.items():
             if name not in PROPERTY_IDS or not property_data["value"].strip() or not property_data["sources"]:

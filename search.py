@@ -14,7 +14,7 @@ METHODS = {
     "fuzzy": "Exacta + difusa",
     "bm25": "BM25 + contexto",
 }
-CONTEXT_PATTERN = re.compile(r"^(.+?) (?:para|per) (.+)$")
+CONTEXT_PATTERN = re.compile(r"^(.+?) (?:para|per|for) (.+)$")
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ class IngredientSearch:
         for ingredient in self.ingredients:
             names = (ingredient["name_es"], ingredient["name_it"], ingredient["reference_it"])
             primary = {normalize(name) for name in names if name} - {""}
-            aliases = ingredient["aliases_es"] + ingredient["aliases_it"]
+            aliases = ingredient["aliases_es"] + ingredient["aliases_it"] + ingredient.get("aliases_en", [])
             terms = primary | ({normalize(alias) for alias in aliases} - {""})
             self.primary_names.append(primary)
             self.terms.append(terms)

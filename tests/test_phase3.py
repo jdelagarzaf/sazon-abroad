@@ -44,7 +44,10 @@ class ContextSearchTests(unittest.TestCase):
         relations = {row["to"]: row for row in self.engine.relations_for(original["id"], lookup.use)}
         self.assertEqual(relations.keys(), {"mozzarella", "scamorza"})
         self.assertTrue(relations["mozzarella"]["adaptation"])
-        self.assertFalse(self.engine.relations_for(original["id"], "ensalada"))
+        cold = self.engine.relations_for(original["id"], "ensalada")
+        self.assertEqual([row["to"] for row in cold], ["primo_sale"])
+        self.assertEqual(cold[0]["evidence"], "inferred")
+        self.assertFalse(self.engine.relations_for(original["id"], "rajas"))
 
     def test_tomatillo_gap_does_not_recommend_the_jitomate(self):
         lookup = self.engine.lookup("tomatillo para salsa verde")

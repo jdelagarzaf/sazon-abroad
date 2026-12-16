@@ -11,7 +11,9 @@ from time import monotonic
 from jsonschema import Draft202012Validator, ValidationError
 
 from ingredient_lookup import web_ingredient_evidence
+from ingredient_views import get_catalog
 from local_model import ModelError
+from localization import catalog as translations
 from recipe_plans import load_recipes
 from search import normalize
 
@@ -208,6 +210,65 @@ def catalog_adaptation(original_name, local_name, option, sources):
                            "limitation": option["limitations"], "source_ids": source_ids}]}}
 
 
+def dish_adaptation(context):
+    """Offer curated dish choices only for an unambiguous ingredient and supported use."""
+    if (context.preparation or has_constraints(context)
+            or normalize(context.origin_country) not in {"mx", "mexico"}
+            or normalize(context.destination_country) not in {"it", "italia", "italy"}
+            or context.target_language.casefold() != "it"
+            or context.source_language.casefold() not in {"es", "en", "it"}
+            or context.ui_language not in {"es", "en", "it"}):
+        return None
+
+    catalog, index = get_catalog()
+    lookup = index.lookup(context.query, limit=2, method="exact")
+    if not lookup.hits and set(normalize(context.query).split()) & {"for", "para", "per"}:
+        lookup = index.lookup(context.query, limit=2)
+    if len(lookup.hits) != 1 or lookup.hits[0].match != "exact":
+        return None
+    item = lookup.hits[0].ingredient
+    if not item.get("dish_choices"):
+        return None
+    use = index.resolve_use(context.culinary_use) if context.culinary_use else lookup.use
+    if lookup.context and (not lookup.use or lookup.use != use):
+        return None
+    choices = {}
+    for dish in item["dish_choices"]:
+        options = [r for r in index.relations_for(item["id"], dish) if r["type"] == "culinary_substitute"]
+        if options:
+            choices[dish] = options[:2]
+    if not choices or ((lookup.context or context.culinary_use) and use not in choices):
+        return None
+
+    messages = translations(context.ui_language)
+
+    def localized(text):
+        return messages.get(text, text)
+
+    labels = {dish: localized(item["dish_choices"][dish]) for dish in choices}
+    alternatives = [{
+        "local_name": option["target_name_it"], "reason": localized(option["reason"]),
+        "adjustment": localized(option.get("adaptation")), "limitation": localized(option["limitations"]),
+        "source_ids": list(option["sources"]),
+    } for option in choices.get(use, [])]
+    term = item["name_it"] or item["reference_it"]
+    result = {
+        "original_name": item["name_es"], "local_name": term,
+        "kind": "substitute" if alternatives else "same_ingredient" if item["name_it"] else "descriptive",
+        "culinary_use": labels.get(use), "clarification": None, "warnings": [],
+        "summary": localized(catalog["uses"][use]["label"]) if use else term,
+        "source_ids": list(item["sources"]), "alternatives": alternatives,
+    }
+    ids = dict.fromkeys(result["source_ids"] + [key for row in alternatives for key in row["source_ids"]])
+    sources = {key: catalog["sources"][key] for key in ids}
+    return {
+        "model": "Catálogo culinario", "evidence_status": "catalog", "name_only": not alternatives,
+        "cached": False, "elapsed_seconds": 0, "prompt_version": PROMPT_VERSION,
+        "dish_choices": list(labels.values()), "sources": sources,
+        "result": validate_result(result, {"sources": sources}),
+    }
+
+
 def validate_result(result, evidence):
     try:
         VALIDATOR.validate(result)
@@ -393,6 +454,8 @@ class AdaptationService:
         return self._generate(context, local_evidence(context, catalog, index), client)
 
     def adapt_web(self, context, client, search_path=None):
+        if response := dish_adaptation(context):
+            return response
         evidence = web_ingredient_evidence(context, search_path, identity_only=name_only(context))
         return self._generate(context, evidence, client)
 

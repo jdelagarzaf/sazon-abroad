@@ -10,16 +10,33 @@
 {% if adaptation %}
   {% set result = adaptation.result %}
   {% set labels = {'same_ingredient': _('Mismo ingrediente'), 'descriptive': _('Cómo buscar el original'), 'substitute': _('Adaptación para este uso'), 'no_proposal': _('Sin propuesta suficiente')} %}
-  <section class="mt-8 space-y-4" aria-labelledby="adapt-result-heading">
+  <section id="ingredient-result" class="mt-8 space-y-4" aria-labelledby="adapt-result-heading">
     <article class="adapt-panel ingredient-summary space-y-3 rounded-2xl border border-line bg-surface p-5">
       <p class="text-sm font-semibold text-brand">{{ labels[result.kind] }} · {{ _(country_name(values.destination_country)) }}</p>
       <h2 id="adapt-result-heading">{{ result.original_name }}{% if result.local_name %} → {{ result.local_name }}{% endif %}</h2>
       {% if result.culinary_use %}<p class="text-sm"><strong>{{ _("Uso:") }}</strong> {{ result.culinary_use }}</p>{% endif %}
       {% if result.clarification %}<p class="notice"><strong>{{ _("Para continuar:") }}</strong> {{ result.clarification }}</p>{% endif %}
       {% for warning in result.warnings %}<p class="notice text-sm"><strong>{{ _("Ten en cuenta:") }}</strong> {{ warning }}</p>{% endfor %}
-      <p class="text-sm text-muted">{{ _('Propuesta de IA con referencias web · pendiente de verificación culinaria') if adaptation.evidence_status == 'web_referenced' else _('Propuesta de IA local · pendiente de verificación culinaria') }}.</p>
+      {% if adaptation.dish_choices %}
+        <form method="post" action="{{ url_for('find', _anchor='ingredient-result') }}" class="space-y-2">
+          <input type="hidden" name="mode" value="adapt">
+          <input type="hidden" name="q" value="{{ result.original_name }}">
+          <p class="text-sm font-semibold">{{ _("¿Qué vas a preparar?") }}</p>
+          <div class="flex flex-wrap gap-2">
+            {% for dish in adaptation.dish_choices %}
+              <button type="submit" class="button{% if dish != result.culinary_use %} button-secondary{% endif %}"
+                      name="culinary_use" value="{{ dish }}" aria-pressed="{{ 'true' if dish == result.culinary_use else 'false' }}">{{ dish }}</button>
+            {% endfor %}
+          </div>
+        </form>
+      {% endif %}
+      {% if adaptation.evidence_status == 'catalog' %}
+        <p class="text-sm text-muted">{{ _("Catálogo culinario") }}{% if result.alternatives %} · {{ _("Sugerencia inferida de las fuentes") }} · {{ _("Revisión pendiente") }}{% endif %}</p>
+      {% else %}
+        <p class="text-sm text-muted">{{ _('Propuesta de IA con referencias web · pendiente de verificación culinaria') if adaptation.evidence_status == 'web_referenced' else _('Propuesta de IA local · pendiente de verificación culinaria') }}.</p>
+      {% endif %}
       {% if adaptation.web_error %}<p class="notice text-sm">{{ _("La búsqueda de fuentes no está disponible.") }} {{ _(adaptation.web_error) }}</p>{% endif %}
-      {% if not adaptation.name_only %}
+      {% if not adaptation.name_only and not adaptation.dish_choices %}
         <details class="find-disclosure details-divider"><summary>{{ _("Ver resumen de la adaptación") }}</summary><p class="pt-2">{{ result.summary }}</p></details>
       {% endif %}
     </article>
@@ -35,8 +52,10 @@
     <details class="adapt-panel rounded-2xl border border-line bg-surface p-5">
       <summary>{{ _("Procedencia y referencias") }}</summary>
       <div class="space-y-2 pt-2 text-sm">
-        <p>{{ _("Modelo:") }} {{ _(adaptation.model) }} · {{ adaptation.elapsed_seconds }} s{% if adaptation.cached %} {{ _("· respuesta recuperada de caché") }}{% endif %}.</p>
-        <p>{{ _("Las referencias aportan contexto documental. No verifican automáticamente la propuesta generada.") }}</p>
+        {% if adaptation.evidence_status != 'catalog' %}
+          <p>{{ _("Modelo:") }} {{ _(adaptation.model) }} · {{ adaptation.elapsed_seconds }} s{% if adaptation.cached %} {{ _("· respuesta recuperada de caché") }}{% endif %}.</p>
+          <p>{{ _("Las referencias aportan contexto documental. No verifican automáticamente la propuesta generada.") }}</p>
+        {% endif %}
         {% if adaptation.sources %}{{ source_list(adaptation.sources|list, adaptation.sources) }}{% else %}<p>{{ _("Sin referencias documentales citadas para esta propuesta.") }}</p>{% endif %}
       </div>
     </details>
