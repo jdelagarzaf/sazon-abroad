@@ -6,7 +6,7 @@ from unittest.mock import patch
 from localized_prices import visible_sale_price
 from retailers import commercial_result, retailer_options, specialty_retailers
 from shopping_plan import purchase_plan
-from store_prices import estimates, pack_quantity, price_sources, price_target, price_url, read_offer, refresh_prices
+from store_prices import estimates, item_package_count, pack_quantity, package_count, price_sources, price_target, price_url, read_offer, refresh_prices
 
 
 CONAD = "https://spesaonline.conad.it/p/conad-olio-di-semi-di-girasole-1-litro--197826"
@@ -65,10 +65,28 @@ class StorePriceTests(unittest.TestCase):
             (CONAD + "-mais", 220, "Mais 2 x 200 g"),
         )}
         result = estimates(plan, quotes)
-        self.assertEqual(result["subtotal"], 598)
+        self.assertEqual(result["subtotal"], 748)
         self.assertEqual(result["rows"]["olio"]["packages"], 2)
         self.assertEqual(result["rows"]["mais"]["packages"], 1)
-        self.assertNotIn("subtotal", result["rows"]["latte"])
+        self.assertEqual(result["rows"]["latte"]["packages"], 1)
+
+    def test_recipe_units_use_published_pack_sizes_of_the_same_kind(self):
+        self.assertEqual(package_count("3 ¼ lb", "Pollo 450 g"), 4)
+        self.assertEqual(package_count("3 ½ oz", "Cioccolato 100 g"), 1)
+        self.assertEqual(package_count("4 cups", "Brodo 500 ml"), 2)
+        self.assertEqual(package_count("½ tsp", "Aroma 30 ml"), 1)
+        self.assertIsNone(package_count("½ tsp", "Anice 35 g"))
+        self.assertIsNone(package_count("una pizca", "Sale 500 g"))
+
+    def test_unique_canonical_product_can_publish_an_unlinked_offer(self):
+        canonical = f'<link rel="canonical" href="{CONAD}">'
+        spec = {"@type": "PriceSpecification", "price": "1.89", "priceCurrency": "EUR"}
+        html = product({"@type": "Offer", "priceSpecification": spec})
+        self.assertEqual(read_offer(canonical + html, CONAD, TODAY)["cents"], 189)
+        self.assertIsNone(read_offer(html, CONAD, TODAY))
+        self.assertIsNone(read_offer(canonical + html + product(offer(KATHAY)), CONAD, TODAY))
+        html = product({"@type": "Offer", "priceSpecification": {**spec, "unitCode": "KGM"}})
+        self.assertIsNone(read_offer(canonical + html, CONAD, TODAY))
 
     def test_refresh_reuses_fresh_quotes_and_retries_expired_ones(self):
         now = datetime.now(timezone.utc)
@@ -79,6 +97,18 @@ class StorePriceTests(unittest.TestCase):
             checked = refresh_prices(draft, {CONAD, KATHAY}, lambda _: None)
             fetch.assert_called_once_with(KATHAY)
         self.assertEqual(checked["price_quotes"][CONAD], fresh)
+
+    def test_carton_and_price_progress_use_real_package_sizes_and_completed_pages(self):
+        eggs = {"name": "uova fritte", "amount": "7"}
+        self.assertEqual(item_package_count(eggs, {"product_name": "Uova Fresche Medie di Gallina x6 Conad online"}), 2)
+        self.assertEqual(item_package_count(eggs, {"product_name": "Conad 6 uova fresche"}), 2)
+        self.assertIsNone(item_package_count(eggs, {"product_name": "Uova fresche"}))
+        now = datetime.now(timezone.utc).isoformat()
+        progress = []
+        with patch("store_prices.fetch_price", return_value={"checked_at": now}):
+            refresh_prices({}, {CONAD, KATHAY}, lambda _: None,
+                           report_work=lambda _, done, total: progress.append((done, total)))
+        self.assertEqual(progress[:3], [(0, 2), (1, 2), (2, 2)])
 
     def test_localized_price_is_tried_before_another_retailer(self):
         now = datetime.now(timezone.utc).isoformat()

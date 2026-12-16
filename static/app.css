@@ -2889,11 +2889,8 @@
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
   }
-  .shopping-ink-check[aria-pressed="true"] path, .shopping-ink-wrap input:checked + svg path, .paper-check .shopping-ink-check path {
+  .shopping-ink-check[aria-pressed="true"] path, .shopping-ink-wrap input:checked + svg path {
     stroke-dashoffset: 0;
-  }
-  .paper-undo .shopping-ink-check path {
-    stroke-dashoffset: 1;
   }
   .shopping-remove {
     display: grid;
@@ -2937,7 +2934,7 @@
   .notepad-amount summary::-webkit-details-marker {
     display: none;
   }
-  .notepad-amount summary span {
+  .notepad-amount summary [aria-hidden] {
     color: #855741;
     font-size: .85rem;
   }
@@ -2958,8 +2955,52 @@
     border-radius: .2rem;
     background: white;
   }
-  .notepad-edit-amount label {
-    font-size: .74rem;
+  .notepad--inline .notepad-amount details[open] > summary, .notepad-save-error[hidden] {
+    display: none;
+  }
+  .notepad--inline .notepad-edit-amount {
+    display: flex;
+    align-items: center;
+    gap: .22rem;
+    min-width: 0;
+    max-width: 7.2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .notepad--inline .notepad-edit-amount input {
+    width: 5.3rem;
+    max-width: 100%;
+    padding: .2rem .28rem;
+    color: #6f4a36;
+    font: italic 530 1rem / 1.24 var(--font-display);
+  }
+  .notepad-amount-save {
+    display: grid;
+    justify-self: end;
+    place-items: center;
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    height: 1.65rem;
+    border-radius: .25rem;
+    color: #4a6947;
+    cursor: pointer;
+  }
+  .notepad-amount-save:hover, .notepad-amount-save:focus-visible {
+    background: #e7ebd8;
+  }
+  .notepad-amount-save svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .notepad-amount-save path {
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .notepad-save-error {
+    margin: .55rem 0;
   }
   .notepad-item.paper-strike::after {
     content: "";
@@ -3051,6 +3092,21 @@
   }
   .shopping-printer-progress {
     min-height: 1.8rem;
+  }
+  .shopping-job-meter {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+  }
+  .shopping-job-meter progress {
+    flex: 1;
+    min-width: 0;
+    height: .62rem;
+    accent-color: #e7b784;
+  }
+  .shopping-job-meter output {
+    font-size: .79rem;
+    font-variant-numeric: tabular-nums;
   }
   .shopping-receipt {
     position: relative;

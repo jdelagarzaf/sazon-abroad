@@ -746,8 +746,7 @@
     stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round;
     stroke-dasharray: 1; stroke-dashoffset: 1;
   }
-  .shopping-ink-check[aria-pressed="true"] path, .shopping-ink-wrap input:checked + svg path, .paper-check .shopping-ink-check path { stroke-dashoffset: 0; }
-  .paper-undo .shopping-ink-check path { stroke-dashoffset: 1; }
+  .shopping-ink-check[aria-pressed="true"] path, .shopping-ink-wrap input:checked + svg path { stroke-dashoffset: 0; }
   .shopping-remove { display: grid; place-items: center; width: 1.55rem; height: 1.9rem; color: #805452; border-radius: .35rem; font-size: 1.24rem; }
   .shopping-remove:hover { background: #efd8ce; }
   .shopping-quiet-button { font-weight: 650; color: #743b4a; cursor: pointer; text-decoration: underline; text-underline-offset: .22em; padding-block: .25rem; }
@@ -759,13 +758,30 @@
     font: italic 530 1rem / 1.24 var(--font-display);
   }
   .notepad-amount summary::-webkit-details-marker { display: none; }
-  .notepad-amount summary span { color: #855741; font-size: .85rem; }
+  .notepad-amount summary [aria-hidden] { color: #855741; font-size: .85rem; }
   .notepad-edit-amount {
     display: grid; min-width: 6rem; padding: .35rem; border: 1px solid #9773535c;
     border-radius: .35rem; background: #fff6e6; text-align: left;
   }
   .notepad-edit-amount input { min-width: 0; width: 100%; padding: .22rem .35rem; border: 1px solid #9773537d; border-radius: .2rem; background: white; }
-  .notepad-edit-amount label { font-size: .74rem; }
+  .notepad--inline .notepad-amount details[open] > summary,
+  .notepad-save-error[hidden] { display: none; }
+  .notepad--inline .notepad-edit-amount {
+    display: flex; align-items: center; gap: .22rem; min-width: 0; max-width: 7.2rem;
+    padding: 0; border: 0; background: none;
+  }
+  .notepad--inline .notepad-edit-amount input {
+    width: 5.3rem; max-width: 100%; padding: .2rem .28rem;
+    color: #6f4a36; font: italic 530 1rem / 1.24 var(--font-display);
+  }
+  .notepad-amount-save {
+    display: grid; justify-self: end; place-items: center; flex: 0 0 1.5rem; width: 1.5rem; height: 1.65rem;
+    border-radius: .25rem; color: #4a6947; cursor: pointer;
+  }
+  .notepad-amount-save:hover, .notepad-amount-save:focus-visible { background: #e7ebd8; }
+  .notepad-amount-save svg { width: 1rem; height: 1rem; }
+  .notepad-amount-save path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .notepad-save-error { margin: .55rem 0; }
   .notepad-item.paper-strike::after {
     content: ""; position: absolute; top: 46%; left: 1.8rem; width: 0; height: .13rem; pointer-events: none;
     background: #944949c4; transform: rotate(-1.5deg); transform-origin: left;
@@ -796,6 +812,9 @@
   }
   .shopping-print-button:hover { background: #ffe9bb; }
   .shopping-printer-progress { min-height: 1.8rem; }
+  .shopping-job-meter { display: flex; align-items: center; gap: .55rem; }
+  .shopping-job-meter progress { flex: 1; min-width: 0; height: .62rem; accent-color: #e7b784; }
+  .shopping-job-meter output { font-size: .79rem; font-variant-numeric: tabular-nums; }
   .shopping-receipt {
     position: relative; width: calc(100% - 1.35rem); margin: -.25rem auto 0; padding: 1.16rem .95rem .95rem;
     border-inline: 1px solid #cdbfa9; background: #fffdf6; color: #503c33;

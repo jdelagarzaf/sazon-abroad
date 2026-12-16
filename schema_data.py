@@ -11,9 +11,14 @@ class StructuredData(HTMLParser):
         self.language = ""
         self.site_name = ""
         self.social_images = {}
+        self.canonical_urls = set()
         self.script = None
 
     def handle_starttag(self, tag, attrs):
+        if tag == "link":
+            attrs = dict(attrs)
+            if "canonical" in (attrs.get("rel") or "").lower().split() and attrs.get("href"):
+                self.canonical_urls.add(attrs["href"])
         if tag == "html":
             self.language = dict(attrs).get("lang") or ""
         if tag == "meta":

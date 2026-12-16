@@ -5,8 +5,8 @@ from hashlib import sha256
 import json
 from uuid import uuid4
 
-from recipe_workspace import DraftStore, extract_recipe, shopping_list
-from retailers import DEFAULT_PREFERENCES, retailer_options
+from recipe_workspace import DraftStore, extract_recipe, quantity, repaired_import_amount, shopping_list
+from retailers import DEFAULT_PREFERENCES, retailer_options, shopping_product
 from search import normalize
 from site_preferences import country_code
 
@@ -73,6 +73,8 @@ def cart_items(cart, *, include_pantry=False):
     rows, names, presentations, catalog_ids = [], {}, {}, {}
     for source in cart["rows"]:
         row = dict(source)
+        if row.get("source_recipe_id") and (fields := repaired_import_amount(row)):
+            row.update(fields)
         key = "selected_name" if row.get("selected_name") else "local_name"
         value = row.get(key)
         if value:
@@ -105,8 +107,16 @@ def cart_items(cart, *, include_pantry=False):
         item["amount"] = " + ".join(parts)
         if identity in presentations:
             item["notes"].append("Presentación en las recetas: " + " · ".join(dict.fromkeys(presentations[identity])))
+        sources = [row for row in cart["rows"] if row["id"] in item["rows"]]
         item["recipes"] = list({row["source_recipe_id"]: {"id": row["source_recipe_id"], "title": row["source_recipe_title"],
-            "row_id": row["source_row_id"]} for row in cart["rows"] if row["id"] in item["rows"] and row.get("source_recipe_id")}.values())
+            "row_id": row["source_row_id"]} for row in sources if row.get("source_recipe_id")}.values())
+        adaptation = (sources[0].get("adaptation") or {}) if len(sources) == 1 else {}
+        alternatives = adaptation.get("result", {}).get("alternatives", [])
+        item["ingredient_alternatives"] = [option for option in alternatives if option.get("local_name")]
+        item["ingredient_selected"] = any(row.get("selected_name") for row in sources)
+        item["shopping_substitution"] = any(row.get("shopping_substitution") for row in sources)
+        item["shopping_name"] = shopping_product(item, cart["context"]["target_language"])
+        item["notes"].extend(dict.fromkeys(row["shopping_substitution"] for row in sources if row.get("shopping_substitution")))
         key = cart_item_key(item)
         item["owned"] = key in cart.get("pantry_items", ())
         item["catalog_id"] = catalog_ids.get(identity)
@@ -116,6 +126,38 @@ def cart_items(cart, *, include_pantry=False):
 
 def cart_item_key(item):
     return sha256(json.dumps(sorted(item["rows"])).encode()).hexdigest()[:16]
+
+
+def select_store_alternative(cart, item_key, replacement):
+    item = next((item for item in cart_items(cart) if cart_item_key(item) == item_key), None)
+    stored = cart.get("stores") or {}
+    alternatives = stored.get("alternatives", {})
+    options = alternatives.get(item["name"], []) if item else []
+    option = next((option for option in options if option["term"] == replacement), None)
+    if not option:
+        raise ValueError("Esta alternativa ya no está disponible en el plan de compra.")
+    name = item["name"]
+    row_ids = set(item["rows"])
+    for row in cart["rows"]:
+        if row["id"] in row_ids:
+            amount = (repaired_import_amount(row) or row)["amount"]
+            parsed = quantity(amount)
+            comparable = (option.get("same_weight") and parsed and parsed[1] in {"g", "oz", "lb"}
+                          and not row.get("selected_name"))
+            row.update(selected_name=replacement, selected_amount=amount if comparable else "",
+                       shopping_substitution=option["note"] or "Alternativa elegida en la lista de compra.")
+            row.pop("selected_index", None)
+    updated = next(item for item in cart_items(cart, include_pantry=True) if row_ids.intersection(item["rows"]))
+    new_name = updated["name"]
+    keys = {cart_item_key(item) for item in cart_items(cart, include_pantry=True)}
+    cart["pantry_items"] = [key for key in cart.get("pantry_items", ()) if key in keys]
+    cart["amount_overrides"] = {key: value for key, value in cart.get("amount_overrides", {}).items()
+                                if key in keys and key != item_key}
+    stored["requested"] = list(dict.fromkeys(new_name if product == name else product for product in stored["requested"]))
+    stored["searches"] = [entry for entry in stored["searches"] if entry["product"] != name]
+    stored["searches"].append({**option, "product": new_name})
+    alternatives.pop(name)
+    cart.get("store_assignments", {}).pop(name, None)
 
 
 def add_recipe(cart, recipe, row_id=None):

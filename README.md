@@ -1,34 +1,74 @@
 # Sazón Abroad
 
-Buscador de ingredientes y recetas de cualquier cocina. La app ayuda a encontrar ingredientes en Italia, adaptar las cantidades y buscar los productos en tiendas.
+Sazón Abroad helps international students cook familiar dishes abroad. Save a recipe, review local ingredient names and substitutes, adjust servings, and turn several recipes into shopping lists organized by store. The interface supports English, Spanish and Italian.
+
+**Web & Data Science 2026/27 · Team 24**
+
+In a Milan trial with six saved Mexican recipes, the planner found product listings for **64 of 81 shopping-list items (79.0%)**. This measures listing coverage. Product suitability and stock still need to be checked.
+
+## Probar la aplicación
+
+1. En **Settings**, elige el idioma de la interfaz, el país de origen y el destino. Para seguir el ejemplo del proyecto, elige México, Italia y Milán.
+2. En **Explore**, busca `chilaquiles rojos` o elige una cocina para descubrir un plato. Pulsa **Save and adapt** en una receta con ingredientes y pasos escritos. También puedes importar un enlace o escribir tu propia receta en **My cookbook**.
+3. Abre la receta, revisa los ingredientes locales y ajusta las porciones. Puedes volver a consultar las adaptaciones guardadas desde el mismo navegador.
+4. Añade los ingredientes a **Shopping list** y marca los que ya tienes. Si cambias las porciones después, vuelve a añadir la receta para actualizar las cantidades.
+5. Elige las tiendas, inicia la búsqueda y revisa **Lists by store**. Abre **Shop** para marcar las compras en el teléfono.
+
+El recetario y la lista se vinculan a la sesión del navegador. Una instalación nueva empieza vacía. Borrar las cookies puede impedir el acceso a la colección guardada.
 
 ## Ejecutar la aplicación
 
-Requiere Python 3.12. En PowerShell, desde la carpeta del proyecto:
+Usa Python 3.12. Desde la raíz del proyecto en PowerShell, crea el entorno e instala las dependencias.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m flask --app app run --debug
+.\.venv\Scripts\python -m flask --app app run
 ```
 
-En macOS y Linux, usa `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. En **Explore** puedes buscar recetas, ingredientes o productos.
+En macOS y Linux, usa `python3.12` para crear el entorno y `.venv/bin/python` en los dos últimos comandos. Abre <http://127.0.0.1:5000>. El servidor y las pruebas funcionan sin claves. Para probar el recorrido completo, configura los servicios siguientes y reinicia Flask.
+
+### Búsqueda web y modelo local
+
+- **Tavily** busca recetas, ingredientes y productos. Crea un archivo `.env` en la raíz siguiendo [la plantilla](.env.example). Sustituye el valor de `TAVILY_API_KEY` por tu clave. Si ya tienes un archivo, edítalo sin sobrescribir las demás variables. La aplicación comparte la caché y el límite diario `SAZON_SEARCH_DAILY_LIMIT` entre búsquedas. Una lista puede requerir varias consultas. Consulta la [guía de Tavily](docs/comercios.md).
+- **Ollama** ejecuta el modelo local. Con el servicio en marcha, ejecuta `ollama pull gemma3:4b`. Si el servicio está detenido, abre otra terminal y ejecuta `ollama serve`. La aplicación usa por defecto `http://127.0.0.1:11434`. Consulta la [guía de instalación y pruebas](docs/ia-local.md).
+- **Precios locales de Esselunga**. Para consultar estas ofertas, la aplicación intenta abrir Chrome, Edge o Chromium con Playwright. Si no tienes un navegador compatible, ejecuta `.\.venv\Scripts\python -m playwright install chromium`.
+
+Mantén la clave en tu entorno local. El repositorio excluye `.env`, las bases de datos de `.runtime/` y las carpetas de trabajo `tmp/` y `output/`.
 
 ## Adaptación con IA local
 
 En **Explore → Ingredients**, escribe el ingrediente y pulsa **Find ingredients**. La app consulta fuentes web y Ollama propone nombres locales o sustitutos. **Advanced search** permite añadir el uso, la presentación y las restricciones. Puedes cambiar de país y ciudad desde el selector de ubicación. Las propuestas distinguen el nombre del original de una sustitución por uso y se muestran pendientes de verificación culinaria.
 
-Consulta la [guía de instalación, configuración y pruebas](docs/ia-local.md) y el [plan por fases](docs/plan-adaptacion-ia-local.md). El buscador documental y la evaluación histórica siguen disponibles.
+Por ejemplo, busca `queso Oaxaca` y especifica `quesadillas` o `ensalada`. En las dos consultas de la prueba de diciembre, el sistema devolvió «formaggio Oaxaca» sin sugerir sustitutos. El contexto permite explicar qué propiedades buscas, aunque el modelo puede limitarse a traducir el nombre.
 
-## Recetas propias y tiendas
+## Evaluación de la lista de compra
 
-En **My cookbook**, abre una receta guardada para ajustar las porciones, consultar nombres locales y sustituciones o añadir productos a **Shopping list**. También puedes importar un enlace a una receta con ingredientes y pasos escritos.
+El 16 de diciembre de 2026 se evaluaron seis recetas mexicanas ya adaptadas para Milán. Para cada receta se empezó con una lista vacía y se ejecutó el planificador sin sustituciones manuales. La búsqueda combinó consultas reales a Tavily, caché y fichas de productos guardadas. Se contó una coincidencia cuando el planificador asignó una ficha de producto a una entrada de la lista.
 
-Abre **Settings** al final de la navegación para elegir el idioma de la interfaz, el país de origen, el país de compra y la ciudad. Los selectores de país comparten las 249 entradas de [data/countries.json](data/countries.json), con códigos [ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html) y etiquetas de [Unicode CLDR](https://cldr.unicode.org/). La interfaz empieza en inglés y también está disponible en español e italiano. La búsqueda web acepta consultas en su idioma original. Ollama traduce los pasos al idioma de la interfaz y el editor permite consultar los originales. En la lista de compra puedes elegir comercios del catálogo italiano o introducir dominios de otros países.
+| Receta | Entradas con ficha | Total |
+| --- | ---: | ---: |
+| Chilaquiles rojos | 13 | 16 |
+| Enchiladas suizas | 4 | 13 |
+| Mole poblano | 22 | 25 |
+| Tostadas de tinga de pollo | 9 | 9 |
+| Sopa azteca | 9 | 11 |
+| Guacamole con jitomate | 7 | 7 |
+| **Total** | **64** | **81** |
 
-La búsqueda web de comercios está preparada para **Tavily**, con caché y límites de uso. Para activarla solo hace falta añadir `TAVILY_API_KEY` a `.env` y reiniciar. La [guía de activación gratuita y opción para estudiantes](docs/comercios.md) explica cómo obtenerla. Los resultados son enlaces candidatos, con stock y envío por comprobar; todavía no hay una consulta real validada con una clave de este proyecto.
+La cobertura global fue del **79,0 %**. Si cada receta recibe el mismo peso, la media es del **80,3 %**. El ejemplo de chilaquiles con 14 de 16 entradas corresponde a otra lista guardada en la que se eligió primo sale para el queso.
 
-La [validación de la entrega](docs/validacion-final.md) separa las pruebas de software, la evaluación local y la revisión culinaria humana pendiente. No se afirma calidad universal ni disponibilidad comercial a partir de una salida generada.
+La cobertura cuenta incluso una ficha incorrecta. Por ejemplo, el planificador asignó salsa Tabasco al chile jalapeño del guacamole. La prueba empieza después de adaptar la receta y deja pendientes la revisión culinaria, la comprobación de precios y la disponibilidad en cada tienda. Se usaron recetas conocidas durante el desarrollo. Los resultados pueden variar con otras recetas o al cambiar el catálogo de las tiendas.
+
+## Pruebas
+
+Ejecuta la suite desde la raíz del proyecto con el entorno virtual instalado.
+
+```powershell
+.\.venv\Scripts\python -X utf8 -m unittest discover -s tests
+```
+
+Consulta la [validación de las fases anteriores](docs/validacion-final.md) y el [archivo de evaluación](docs/evaluation-archive.md) para ver las mediciones del catálogo y los modelos locales.
 
 ## Editar la interfaz
 
@@ -63,7 +103,9 @@ python scripts/fetch_data.py --refresh
 
 Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wikidata ofrece sus datos estructurados bajo CC0. [Acceso a los datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access/en)
 
-## Demo
+## Ejemplos del catálogo histórico
+
+Estos casos documentan el buscador de fichas de Wikidata. La búsqueda actual combina fuentes web y Ollama, por lo que puede devolver respuestas distintas.
 
 | Consulta | Qué debe mostrar |
 | --- | --- |
@@ -81,17 +123,9 @@ Cada ficha basada en Wikidata enlaza al concepto y a la revisión consultada. Wi
 | `tomatillo para salsa verde` | Sin sustituto registrado y una advertencia para no confundirlo con jitomate. |
 | `zzzz` | Mensaje de búsqueda sin resultados. |
 
-## Buscar y guardar recetas
+## Datos de ubicación
 
-En **Explore**, elige una cocina para buscar su plato destacado o escribe cualquier plato en el buscador. Para mostrar un resultado, la app comprueba que la página publique ingredientes y pasos escritos que se puedan importar. Los resultados incluyen la foto del sitio cuando está disponible. La búsqueda de recetas, ingredientes y comercios comparte la clave `TAVILY_API_KEY`, la caché de 24 horas y el límite diario. Consulta la [guía de configuración de Tavily](docs/comercios.md).
-
-En un resultado web, pulsa el marcador **Guardar y adaptar** para importar el plato a **My cookbook**. La app toma el nombre de la receta publicada y recurre a Ollama si los metadatos solo identifican el sitio. El editor conserva el enlace de origen y busca equivalentes o sustitutos para los ingredientes pendientes en segundo plano.
-
-## Evaluación histórica
-
-El [archivo de evaluación](docs/evaluation-archive.md) conserva los resultados del catálogo local y las pruebas de Ollama, con los datos originales y los comandos para repetir las mediciones.
-
-Las comprobaciones de regresión se ejecutan con `python -m unittest discover -s tests` en el entorno del proyecto.
+Los selectores comparten las 249 entradas de [data/countries.json](data/countries.json), con códigos [ISO 3166-1](https://www.iso.org/iso-3166-country-codes.html) y etiquetas de [Unicode CLDR](https://cldr.unicode.org/). Puedes elegir comercios del catálogo italiano o introducir dominios de otros países.
 
 ## Publicar la aplicación Flask
 
@@ -101,4 +135,4 @@ Usa un alojamiento que pueda ejecutar una aplicación web Python. Instala `requi
 waitress-serve --host=0.0.0.0 --port=8080 app:app
 ```
 
-Si el proveedor asigna un puerto, usa ese valor en lugar de `8080`. El servidor entrega el CSS compilado desde `static/`, así que el alojamiento solo requiere Python. [Guía de despliegue de Flask](https://flask.palletsprojects.com/en/stable/deploying/)
+Si el proveedor asigna un puerto, usa ese valor en lugar de `8080`. El CSS ya está compilado en `static/`. Para conservar las recetas entre reinicios, configura almacenamiento persistente para `.runtime/` y un valor estable y secreto de `SAZON_SESSION_SECRET`. Configura también Tavily y Ollama en el entorno donde se ejecuta Flask para habilitar las búsquedas y adaptaciones. Consulta la [guía de despliegue de Flask](https://flask.palletsprojects.com/en/stable/deploying/).

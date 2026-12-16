@@ -15,6 +15,7 @@ RETAILERS = [
     {"id": "conad", "name": "Conad", "domains": ["conad.it"], "logo": "stores/conad.svg", "url": "https://www.conad.it/"},
     {"id": "coop", "name": "Coop", "domains": ["coop.it", "coopshop.it"], "logo": "stores/coop.svg", "url": "https://www.coopshop.it/"},
     {"id": "unes", "name": "Unes", "domains": ["unes.it"], "logo": None, "url": "https://www.spesaonline.unes.it/"},
+    {"id": "bembo", "name": "Bembo", "domains": ["bembo.it"], "logo": None, "url": "https://bembo.it/"},
 ]
 DEFAULT_PREFERENCES = ["esselunga", "penny", "lidl"]
 ITALIAN_SPECIALTY_RETAILERS = [
@@ -43,6 +44,32 @@ TOSTADAS = ("tostadas de maíz", "tostada de maíz", "tostadas di mais", "tostad
             "tostada messicana", "tostadas messicane")
 FRESH_CORN = ("pannocchie di mais fresche", "pannocchia di mais fresca", "mais dolce fresco", "mais da granella fresco")
 ITALIAN_RETAIL_NAMES = {
+    "semi di anice": ("semi di anice", "anice semi", "anice verde in semi", "anice verde", "anice in semi"),
+    "cannella in stecche": ("cannella in stecche", "cannella stecche", "stecche di cannella", "cannella intera"),
+    "chiodi di garofano": ("chiodi di garofano", "garofano chiodi"),
+    "pimento in grani": ("pimento in grani", "pepe della giamaica in grani", "pepe di giamaica pimento", "allspice berries"),
+    "cumino": ("cumino", "semi di cumino", "cumino macinato"),
+    "bolillo": ("bolillo", "pan bolillo", "panino bolillo"),
+    "baguette": ("baguette", "pane baguette", "mini baguette"),
+    "platano maturo": ("platano maturo", "platano giallo", "platano maduro", "ripe plantain"),
+    "pollo a pezzi": ("pollo a pezzi", "pollo in parti", "pollo in pezzi", "fusi di pollo", "cosce di pollo",
+                     "sovracosce di pollo", "fusi e sovracosce di pollo"),
+    "cioccolato messicano": ("cioccolato messicano", "cioccolata messicana", "cioccolata calda messicana",
+                            "chocolate mexicano", "mexican chocolate"),
+    "cioccolato fondente": ("cioccolato fondente", "tavoletta cioccolato fondente", "cioccolato extra fondente"),
+    "peperoncino ancho essiccato": ("chile ancho", "ancho secco", "peperoncino ancho essiccato", "dried ancho"),
+    "peperoncino mulato essiccato": ("chile mulato", "mulato secco", "peperoncino mulato essiccato", "dried mulato"),
+    "peperoncino chipotle secco": ("chipotle secco", "chile chipotle seco", "peperoncino chipotle secco",
+                                  "chipotle morita", "chile morita seco", "morita secco", "dried chipotle"),
+    "strutto": ("strutto", "strutto di suino"),
+    "uova": ("uova fresche", "uova di gallina", "uova medie", "uova grandi", "uova biologiche", "uova bio", "uova"),
+    "semi di cumino": ("semi di cumino", "cumino in semi", "cumino semi", "cumino intero"),
+    "origano essiccato": ("origano foglie", "origano essiccato", "origano secco", "origano"),
+    "origano messicano": ("origano messicano", "oregano mexicano", "mexican oregano"),
+    "coriandolo fresco": ("coriandolo fresco", "coriandolo", "cilantro fresco"),
+    "queso fresco messicano": ("queso fresco mexicano", "queso fresco messicano", "queso fresco"),
+    "peperoncino de arbol essiccato": ("chile de árbol secco", "arbol secco", "chiles de arbol secos",
+                                      "peperoncino de arbol essiccato", "dried arbol"),
     "sale da cucina": TABLE_SALT,
     "sale da tavola": TABLE_SALT,
     "olio di semi dal gusto neutro": NEUTRAL_OIL,
@@ -65,8 +92,11 @@ ITALIAN_RETAIL_NAMES = {
     "tomatillos interi in scatola": ("tomatillos interi in scatola", "tomatillo intero in scatola", "tomatillos enteros en lata"),
     "peperoncino guajillo": ("chile guajillo", "guajillo secco", "peperoncino guajillo", "chile guajillo secco"),
     "guajillo": ("chile guajillo", "guajillo secco", "peperoncino guajillo", "chile guajillo secco"),
+    "peperoncino piccante secco intero": ("peperoncino piccante secco intero", "peperoncino calabrese intero piccante secco",
+                                        "peperoncino intero secco", "peperoncino intero essiccato",
+                                        "delizie di calabria peperoncino calabrese intero piccante secco"),
     "peperoncino secco": ("peperoncino secco", "peperoncino essiccato", "peperoncino macinato",
-                          "delizie di calabria peperoncino calabrese intero piccante secco"),
+                         "delizie di calabria peperoncino calabrese intero piccante secco"),
     "peperoncini piccanti freschi": ("peperoncini piccanti freschi", "peperoncini piccanti", "peperoncini rossi piccanti",
                                     "peperoncini verdi piccanti", "peperoncino piccante fresco"),
     "primosale di latte vaccino": ("primosale", "primo sale di latte vaccino", "nonno nanni il primosale",
@@ -76,6 +106,7 @@ ITALIAN_RETAIL_NAMES = {
     "petto di pollo": ("petto di pollo", "fettine di petto di pollo", "fettine sottili di petto di pollo", "filetto di pollo", "filetti di pollo"),
     "pomodoro": ("pomodoro ramato", "pomodori ramati", "pomodori grappolo", "pomodoro", "pomodori"),
     "cipolla": ("cipolle dorate", "cipolle bionde", "cipolla", "cipolle"),
+    "cipolla bianca": ("cipolla bianca", "cipolle bianche"),
     "aglio": ("aglio bianco", "aglio fresco", "aglio"),
     "avocado": ("avocado hass", "avocado"),
     "brodo di pollo": ("brodo di pollo", "gran brodo pollo", "brodo pollo"),
@@ -85,10 +116,31 @@ ITALIAN_RETAIL_NAMES = {
 SPECIALTY_PRODUCTS = {"tomatillo fresco", "physalis philadelphica", "tomatillos interi in scatola", "epazote fresco",
                       "dysphania ambrosioides", "epazote essiccato", "peperoncino guajillo", "guajillo", "peperoncino serrano",
                       "tostadas di mais", "tortilla di mais croccante tostada messicana", "chipotle in salsa adobo",
-                      "peperoncini chipotle in salsa adobo", "tortilla di mais", "peperoncino pasilla essiccato"}
+                      "peperoncini chipotle in salsa adobo", "tortilla di mais", "peperoncino pasilla essiccato",
+                      "peperoncino de arbol essiccato", "origano messicano", "queso fresco messicano",
+                      "peperoncino ancho essiccato", "peperoncino mulato essiccato", "peperoncino chipotle secco",
+                      "platano maturo", "cioccolato messicano", "bolillo"}
 FORM_EXCLUSIONS = {
+    "semi di anice": {"stellato", "finocchio", "polvere", "macinato", "liquore"},
+    "cannella in stecche": {"polvere", "macinata", "macinato", "olio"},
+    "chiodi di garofano": {"polvere", "macinati", "olio"},
+    "pimento in grani": {"macinato", "polvere", "salsa"},
+    "cumino": {"nero", "nigella", "mix", "miscela", "carvi", "curry"},
+    "baguette": {"ripiena", "aglio", "sesamo", "surimi", "pizza", "farcita", "integrale"},
+    "platano maturo": {"verde", "chips", "fritto", "essiccato", "farina", "secco"},
+    "pollo a pezzi": {"arrosto", "cotto", "affettato", "brodo", "impanato", "marinato", "nuggets", "salsiccia"},
+    "cioccolato fondente": {"bianco", "latte", "merendine", "biscotti", "ripieno", "nocciole", "crema", "preparato"},
+    "chile ancho": {"condimento", "salsa", "macinato", "polvere", "pasta"},
+    "chile mulato": {"condimento", "salsa", "macinato", "polvere", "pasta"},
+    "chipotle secco": {"adobo", "condimento", "salsa", "macinato", "polvere", "pasta"},
+    "uova fresche": {"liquide", "liquido", "sode", "sodo", "strapazzate", "fritte", "fritto", "albume", "tuorlo",
+                    "pasta", "biscotti", "cioccolato", "quaglia", "cioccolata", "pasqua"},
+    "semi di cumino": {"nero", "macinato", "polvere", "nigella", "carvi"},
+    "origano foglie": {"fresco", "messicano", "mexicano", "mexican", "olio", "mix"},
+    "coriandolo fresco": {"semi", "macinato", "polvere", "secco", "essiccato", "molinillo"},
     "peperoncini piccanti freschi": {"secco", "secchi", "essiccato", "essiccati", "macinato", "macinati", "sottolio", "sottaceto", "farciti", "conserva"},
     "primosale di latte vaccino": {"capra", "pecora", "caprino", "ovino"},
+    "peperoncino piccante secco intero": {"macinato", "polvere", "frantumato", "crema", "sottolio"},
     "petto di pollo": {"arrosto", "cotto", "affettato", "salume", "fesa", "brace", "prosciutto", "farcito", "ripieno", "marinato"},
     "panna acida": {"chips", "patatine", "snack", "rolls", "gusto", "onion", "cipolla", "pringles"},
     "peperoncino serrano": {"conserva", "escabeche", "scatola", "lata", "sottaceto", "secco"},
@@ -98,6 +150,7 @@ FORM_EXCLUSIONS = {
     "pannocchie di mais fresche": {"precotto", "precotte", "cotte", "scatola", "conserva"},
     "pomodoro ramato": {"salsa", "sugo", "passata", "polpa", "pelati", "pesto", "essiccati", "secco"},
     "cipolle dorate": {"soffritto", "surgelata", "surgelate", "patatine", "sottaceto", "gusto"},
+    "cipolla bianca": {"soffritto", "surgelata", "surgelate", "patatine", "sottaceto", "gusto"},
     "aglio bianco": {"soffritto", "surgelato", "surgelati", "granulare", "macinato", "polvere", "pesto", "nero", "cubetti"},
     "avocado hass": {"calve", "guacamole", "salsa", "maionese", "lime", "olio", "condimento"},
     "brodo di pollo": {"dado", "dadi", "granulare", "concentrato", "mellin"},
@@ -105,6 +158,51 @@ FORM_EXCLUSIONS = {
     "tortillas di mais": {"chips", "nachips", "nachos", "frumento", "crocante", "croccante", "horeca"},
 }
 
+ITALIAN_SHOPPING_SUBSTITUTES = {
+    "bolillo": ("baguette", "Usa baguette sencilla del día anterior y tuéstala para espesar el mole."),
+    "cioccolato messicano": ("cioccolato fondente", "Usa chocolate negro en tableta. Prueba el mole antes de ajustar el azúcar y la canela."),
+    "peperoncino mulato essiccato": ("peperoncino ancho essiccato", "El ancho también aporta cuerpo al mole. Tiene un sabor menos tostado que el mulato."),
+    "peperoncino ancho essiccato": ("peperoncino pasilla essiccato", "El pasilla puede dar cuerpo al mole. Espera un sabor más oscuro y ajusta al gusto."),
+    "peperoncino chipotle secco": ("peperoncino piccante secco intero", "Usa poco chile seco al principio. El picor puede ser mayor y el mole perderá parte del ahumado."),
+    "peperoncino guajillo": ("peperoncino pasilla essiccato", "El pasilla también se hidrata para la salsa, pero cambia el sabor, el color y el picor."),
+    "peperoncino de arbol essiccato": ("peperoncino piccante secco intero", "Usa un chile picante seco y ajusta la cantidad al probar la salsa."),
+    "tomatillo fresco": ("tomatillos interi in scatola", "Escurre los tomatillos en conserva y ajusta la sal antes de licuar."),
+    "origano messicano": ("origano essiccato", "El orégano mediterráneo es una alternativa de aroma distinto. Empieza con poco."),
+    "queso fresco messicano": ("primosale di latte vaccino", "Desmorona el primosale sobre el plato. Es más compacto que el queso fresco mexicano."),
+}
+
+# Preparation instructions describe what to do at home, not what the shop sells.
+ITALIAN_SHELF_NAMES = (
+    (r"(?:anise seeds?|semi di anice|anice semi|semillas? de anis)", "semi di anice"),
+    (r"(?:cinnamon sticks?|bastoncini? di cannella|cannella (?:in )?stecche|ramas? de canela|canela en rama)", "cannella in stecche"),
+    (r"(?:cloves?|chiodi di garofano|clavos? de olor)", "chiodi di garofano"),
+    (r"(?:allspice berries|pimento in grani|pepe (?:della|di) giamaica|pimienta (?:de jamaica|gorda))", "pimento in grani"),
+    (r"(?:stale bread roll bolillo|bolillo|pan bolillo)", "bolillo"),
+    (r"(?:ripe plantain|platano (?:madur[oa]|giallo))", "platano maturo"),
+    (r"(?:chicken pieces|pezzi di pollo|pollo (?:a pezzi|in parti|en piezas))", "pollo a pezzi"),
+    (r"(?:mexican chocolate|cioccolato messicano|chocolate mexicano)", "cioccolato messicano"),
+    (r"(?:ancho chile|chile ancho|peperoncino ancho essiccato)", "peperoncino ancho essiccato"),
+    (r"(?:mulato chile|chile mulato|peperoncino mulato essiccato)", "peperoncino mulato essiccato"),
+    (r"(?:dried chipotle chile|peperoncino chipotle secco|chile chipotle seco)", "peperoncino chipotle secco"),
+    (r"(?:pasilla chile|chile pasilla|pasilla|peperoncino pasilla essiccato)", "peperoncino pasilla essiccato"),
+    (r"(?:cumin|comino|cumino)", "cumino"),
+    (r"(?:white onion|cipolla bianca|cebolla blanca)", "cipolla bianca"),
+    (r"(?:lard|strutto|manteca de cerdo)", "strutto"),
+    (r"(?:uov[oa]|huevos?) (?:fritt[eo]|fritos?|sod[eo]|strapazzate|sbattute)", "uova"),
+    (r"(?:chiles?(?: de)? guajillos?|peperoncin[oi](?: di)? guajillo|guajillo)(?: (?:secc[oi]|sec[oa]s?|essiccat[oi]|dessemillat[oi]|senza semi|sin semillas))*", "peperoncino guajillo"),
+    (r"(?:chiles?(?: de)? arbol|peperoncin[oi](?: de)? arbol)(?: (?:secc[oi]|sec[oa]s?|essiccat[oi]|dessemillat[oi]|senza semi|sin semillas))*", "peperoncino de árbol essiccato"),
+    (r"tomatillos?(?: (?:verd[ei]s?|fresc[ois]|frescos))?", "tomatillo fresco"),
+    (r"(?:origano|oregano) (?:messicano|mexicano)(?: (?:essiccato|secco|seco))?", "origano messicano"),
+    (r"(?:formaggio fresco messicano|queso fresco(?: (?:mexicano|messicano))?)(?: (?:sbriciolato|desmenuzado))?", "queso fresco messicano"),
+    (r"(?:coriandolo|cilantro)(?: fresco)?(?: (?:picadito|picado|tritato))?", "coriandolo fresco"),
+    (r"(?:semi di cumino|semillas? de comino|cumino in semi)", "semi di cumino"),
+    (r"(?:brodo di pollo|caldo de pollo)(?: divis[oa]| dividid[oa]s?)?", "brodo di pollo"),
+    (r"(?:olio vegetale|aceite vegetal)", "olio vegetale neutro"),
+    (r"(?:tortillas? (?:di|de) mai[sz])(?: blanc[oa]| bianc[oa])?(?: guerrero)?(?: cortadas en \d+ a \d+ triangulos)?", "tortilla di mais"),
+    (r"(?:panna acida|crema acida|crema agria)", "panna acida"),
+    (r"(?:avocado (?:a fettucce|a fette)|aguacate deshuesado y cortado en rebanadas)", "avocado"),
+    (r"(?:cipolla bianca tagliata a cubetti|cebolla blanca cortada en cuadritos)", "cipolla bianca"),
+)
 
 def retail_names(product, language):
     return ITALIAN_RETAIL_NAMES.get(normalize(product), ()) if language.casefold() == "it" else ()
@@ -113,10 +211,37 @@ def retail_names(product, language):
 def shopping_product(item, language):
     name = item["name"]
     origins = item.get("origins", [])
-    if language.casefold() == "it" and normalize(name) == "tortilla" and origins and all(
-            normalize(origin["name"]) == "tortilla de maiz" for origin in origins):
+    if language.casefold() != "it" or item.get("shopping_substitution"):
+        return name
+    names = [normalize(re.sub(r"^\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)\s+", "", name, flags=re.I))]
+    if not item.get("ingredient_selected") and origins and len({normalize(row["name"]) for row in origins}) == 1:
+        names.append(normalize(origins[0]["name"]))
+    if names[0] == "tortilla" and len(names) == 2 and names[1] in {"tortilla de maiz", "corn tortilla"}:
         return "tortilla di mais"
+    if names[0] in {"cumino", "comino"} and any(re.search(r"(?:semi|semill[ae]s?) (?:di|de) (?:comino|cumino)", value) for value in names[1:]):
+        return "semi di cumino"
+    for candidate in names:
+        if (re.search(r"\b(?:coriandolo|cilantro)\b", candidate) and "epazote" in candidate.split()
+                and re.search(r"\b(?:o|oppure)\b", candidate)):
+            return "coriandolo fresco"
+        for pattern, term in ITALIAN_SHELF_NAMES:
+            if re.fullmatch(pattern, candidate):
+                return term
     return name
+
+
+def shopping_alternatives(item, product, language):
+    documented = ITALIAN_SHOPPING_SUBSTITUTES.get(normalize(product)) if language.casefold() == "it" else None
+    options = [(*documented, True)] if documented else []
+    seen = {normalize(product), *(normalize(term) for term, _, _ in options)}
+    for option in item.get("ingredient_alternatives", ()):
+        term = shopping_product({"name": option["local_name"]}, language)
+        if normalize(term) not in seen:
+            options.append((term, option.get("adjustment") or option.get("reason"), False))
+            seen.add(normalize(term))
+        if len(options) == 2:
+            break
+    return options
 
 
 def known_product_links(product, language):

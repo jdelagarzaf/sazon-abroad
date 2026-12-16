@@ -1,0 +1,43 @@
+{% macro hidden(draft) %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ draft.revision }}">{% endmacro %}
+{% macro checkmark() %}<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13l5 5L20 6" pathLength="1"></path></svg>{% endmacro %}
+{% macro product_notes(item) %}
+  {% if item.notes %}
+    {% set note_id = 'cart-notes-' ~ cart_item_key(item) %}
+    <button type="button" class="recipe-note-trigger" popovertarget="{{ note_id }}" data-ingredient-note aria-label="{{ _("Notas de") }} {{ item.shopping_name }}" aria-describedby="{{ note_id }}" aria-expanded="false">?</button>
+    <div id="{{ note_id }}" class="recipe-note-panel" popover="auto" role="tooltip"><strong>{{ item.shopping_name }}</strong>{% for note in item.notes %}<p>{{ _(note) }}</p>{% endfor %}</div>
+  {% endif %}
+{% endmacro %}
+{% macro purchase_key(section, item) %}{{ draft.get('checklist_id', draft.id) }}:{{ section.store.id }}:{{ item.key }}:{{ item.amount }}{% endmacro %}
+<div class="shopping-workspace" data-cart-revision="{{ draft.revision }}">
+  {% if shopping_mode %}
+    {% include 'in_store.html' %}
+  {% else %}
+    <header class="shopping-heading">
+      <div>
+        <h1>{{ _("Lista de compra") }}</h1>
+        <p data-shopping-summary>{{ draft.context.city }}, {{ country_name(draft.context.destination_country) }}{% if notepad %} · {{ _("1 producto") if shopping|length == 1 else _("{count} productos", count=shopping|length) }} · {{ _("1 receta") if recipe_count == 1 else _("{count} recetas", count=recipe_count) }}{% endif %}</p>
+      </div>
+      <a class="recipe-secondary-button" href="{{ url_for('settings', _anchor='shopping-stores') }}">{{ _("Ajustes de tiendas") }}</a>
+    </header>
+    <nav class="shopping-steps" aria-label="{{ _('Pasos de la compra') }}">
+      <a href="{{ url_for('workspace.cart') }}"{% if not plan_mode %} aria-current="page"{% endif %}>{{ _("Lista de compra") }}</a>
+      {% if plan_ready %}<a href="{{ url_for('workspace.cart', mode='plan') }}"{% if plan_mode %} aria-current="page"{% endif %}>{{ _("Listas por tienda") }}</a>
+      {% else %}<span aria-disabled="true">{{ _("Listas por tienda") }}</span>{% endif %}
+      {% if plan_ready and purchase_plan.covered %}<a href="{{ url_for('workspace.cart', mode='shop') }}">{{ _("Comprar") }}</a>
+      {% else %}<span aria-disabled="true">{{ _("Comprar") }}</span>{% endif %}
+    </nav>
+    {% if error or draft.error %}<p class="essential-note my-4" role="alert" data-cart-error>{{ _(error or draft.error) }}</p>{% endif %}
+    {% if draft.status == 'working' %}
+      <script src="{{ url_for('static', filename='recipe-job.js') }}" defer data-waiting="{{ _('En espera…') }}" data-retry="{{ _('No pudimos consultar el estado. Reintentando…') }}" data-status-url="{{ url_for('workspace.cart_status') }}"></script>
+    {% endif %}
+    <div class="cart-checkout-layout">
+      {% if plan_mode %}{% include 'shopping_plan.html' %}{% else %}{% include 'shopping_notepad.html' %}{% endif %}
+      <aside class="cart-sidebar" aria-labelledby="stores-title">{% include 'store_planner.html' %}</aside>
+    </div>
+    <details class="shopping-details">
+      <summary>{{ _("Cómo se guarda tu lista") }}</summary>
+      <p>{{ _("Carrito local de este navegador. Los productos son copias de la receta al añadirlos; vuelve a añadirlos para actualizar sus cantidades o propuestas. Un carrito reúne un país e idioma de destino.") }}</p>
+    </details>
+    <script src="{{ url_for('static', filename='recipe-editor.js') }}" defer></script>
+  {% endif %}
+</div>

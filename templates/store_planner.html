@@ -1,11 +1,16 @@
 <section id="tiendas" class="shopping-printer-station">
   <div class="shopping-printer">
     <div class="shopping-printer-heading">
-      <h2 id="stores-title">{{ _("Comparar supermercados") }}</h2>
+      <h2 id="stores-title">{{ _("Tiendas y precios") }}</h2>
       <span class="shopping-printer-light{% if draft.status == 'working' %} is-printing{% endif %}" aria-hidden="true"></span>
     </div>
     {% if draft.status == 'working' %}
       <p class="shopping-printer-progress" id="job-progress" role="status" aria-live="polite">{{ _(draft.progress) }}</p>
+      {% set work = draft.progress_work %}
+      <div class="shopping-job-meter">
+        <progress data-job-meter aria-label="{{ _('Progreso de búsqueda') }}"{% if work %} value="{{ work.completed }}" max="{{ work.total }}"{% endif %}></progress>
+        <output data-job-percent aria-hidden="true">{% if work %}{{ (100 * work.completed / work.total)|round|int }}%{% endif %}</output>
+      </div>
     {% elif shopping %}
       {% if not stores_configured %}
         <p>{{ _("Añade tiendas para tu ubicación de compra.") }} <a class="shopping-printer-link" href="{{ url_for('settings', _anchor='shopping-stores') }}">{{ _("Ajustes de tiendas") }} →</a></p>
@@ -15,7 +20,7 @@
       {% if stores_configured %}
         <form method="post" class="shopping-printer-search"{% if plan_ready %} data-paper-action="retract"{% endif %}>
           {{ hidden(draft) }}
-          <button class="shopping-print-button" name="action" value="stores">{{ _("Volver a comparar") if plan_ready else _("Buscar dónde comprar todo") }} <span aria-hidden="true">→</span></button>
+          <button class="shopping-print-button" name="action" value="discover">{{ _("Actualizar tiendas y precios") if plan_ready else _("Buscar tiendas y precios") }} <span aria-hidden="true">→</span></button>
         </form>
       {% endif %}
     {% else %}
@@ -35,8 +40,7 @@
             </button>
           {% endfor %}
         </form>
-        {% if not prices_checked %}<p>{{ _("Consulta precios para comparar tiendas.") }}</p>
-        {% elif active_strategy == 'balanced' %}<p>{{ _("Compara precios entre los planes con menos tiendas.") }}</p>{% endif %}
+        {% if prices_checked and active_strategy == 'balanced' %}<p>{{ _("Compara precios entre los planes con menos tiendas.") }}</p>{% endif %}
         {% set fewest = strategy_options.fewest %}
         {% set selected = strategy_options[active_strategy] %}
         {% if fewest.priced == selected.priced == shopping|length and selected.subtotal < fewest.subtotal %}
@@ -72,14 +76,8 @@
         <p class="receipt-fine-print">{{ pricing.rows|length }} {{ _("de") }} {{ shopping|length }} {{ _("con precio") }}{% if receipt.priced != pricing.rows|length %} · {{ _("{count} con subtotal en la tienda asignada", count=receipt.priced) }}{% endif %}</p>
         <p class="receipt-fine-print">{{ _("El subtotal incluye envases completos con cantidades comparables. Los precios sin confirmar, los de referencia y el envío quedan fuera del subtotal.") }}</p>
       {% endif %}
-      {% if purchase_plan.covered %}
+      {% if purchase_plan.total %}
         <a class="button receipt-cta" href="{{ url_for('workspace.cart', mode='plan') }}">{{ _("Ver listas por tienda") }} →</a>
-        {% if prices_available %}
-          <form method="post" data-paper-action="retract" class="receipt-price-action">
-            {{ hidden(draft) }}<input type="hidden" name="compare_prices" value="1">
-            <button class="shopping-quiet-button" name="action" value="prices">{{ _("Consultar precios") }}</button>
-          </form>
-        {% else %}<p class="receipt-fine-print">{{ _("Los precios solo están disponibles para fichas de tiendas compatibles.") }}</p>{% endif %}
       {% endif %}
       <p class="receipt-fine-print">{{ _("Confirma producto, formato, stock y sucursal/envío antes de salir.") }}</p>
       {% if draft.stores.errors or purchase_plan.rows %}
@@ -87,7 +85,7 @@
           <summary>{{ _("Ver fuentes y fecha de consulta") }}</summary>
           {% for failure in draft.stores.errors %}<p class="receipt-fine-print">{{ failure.product }}: {{ _(failure.message) }}</p>{% endfor %}
           {% for row in purchase_plan.rows if row.hit %}
-            <p class="receipt-fine-print"><a href="{{ row.hit.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }} · {{ row.hit.retailer_name }}</a><br>
+            <p class="receipt-fine-print"><a href="{{ row.hit.url }}" target="_blank" rel="noopener noreferrer">{{ row.term }} · {{ row.hit.retailer_name }}</a><br>
               {{ row.hit.title }}<br>{{ _(row.hit.evidence) }} · {{ row.hit.reference_checked_on or row.hit.queried_at }}{% if row.name in pricing.rows %}<br>
               {{ _("Precio consultado el") }} <time datetime="{{ pricing.rows[row.name].checked_at }}">{{ pricing.rows[row.name].checked_at[:10] }}</time>{% endif %}</p>
           {% endfor %}

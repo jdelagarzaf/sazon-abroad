@@ -34,7 +34,7 @@
           <label class="in-store-item">
             <span class="shopping-ink-wrap"><input type="checkbox" class="cart-purchase-check" data-purchase-check="{{ purchase_key(section, item) }}" data-package-cost="{{ subtotal }}">{{ checkmark() }}</span>
             {% if photo %}<img class="shopping-trip-photo" src="{{ photo.thumbnail }}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" title="{{ photo.author }} · {{ photo.license }}">{% endif %}
-            <span class="in-store-item-copy"><strong>{{ item.name }}</strong><small>{{ item.origins|map(attribute='name')|unique|join(', ') }} · {{ _(item.amount) }}</small></span>
+            <span class="in-store-item-copy"><strong>{{ item.shopping_name }}</strong><small>{{ item.origins|map(attribute='name')|unique|join(', ') }} · {{ _(item.amount) }}</small></span>
             {% if subtotal %}<span class="shopping-trip-price">≈ {{ format_euros(subtotal) }}</span>{% endif %}
           </label>
           <a class="shopping-trip-product-link" href="{{ item.hit.url }}" target="_blank" rel="noopener noreferrer">{{ _("Ver ficha en la tienda") }} ↗</a>

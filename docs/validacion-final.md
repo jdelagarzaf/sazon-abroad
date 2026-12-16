@@ -1,5 +1,7 @@
 # Validación de las fases de recetas y comercios
 
+Este documento conserva los resultados de las primeras fases. El [ensayo del 16 de diciembre de 2026](../README.md#evaluación-de-la-lista-de-compra) añadió búsquedas reales de productos para seis recetas en Milán. La revisión manual de los 20 pares comerciales propuesta en estas fases sigue pendiente.
+
 La entrega implementa el recorrido local receta → ingredientes revisables → términos locales/alternativas → lista de compra → consulta de comercios. La aceptación culinaria y la comprobación de tiendas reales son verificaciones independientes; no se sustituyen por pruebas de software.
 
 ## Reproducir las comprobaciones

@@ -20,6 +20,7 @@ def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", igno
     preferred = set((stored or {}).get("preferred", []))
     stores = {store["id"]: store for store in retailers}
     candidates = {name: {} for name in requested}
+    listings = {name: {} for name in requested}
     for search in (stored or {}).get("searches", []):
         name = search.get("product")
         if name not in candidates:
@@ -29,13 +30,27 @@ def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", igno
             if not hit:
                 continue
             hit["queried_at"] = search.get("queried_at", "")
-            previous = candidates[name].get(hit["retailer_id"])
-            if not previous or (previous["evidence_type"] == "catalog_listing" and hit["evidence_type"] == "product_page"):
-                candidates[name][hit["retailer_id"]] = hit
+            listings[name].setdefault(hit["url"], hit)
+    for name, matches in listings.items():
+        for hit in matches.values():
+            sid = hit["retailer_id"]
+            previous = candidates[name].get(sid)
+            if previous is None:
+                candidates[name][sid] = hit
+                continue
+            if hit["evidence_type"] != previous["evidence_type"]:
+                if hit["evidence_type"] == "product_page":
+                    candidates[name][sid] = hit
+            elif price_for:
+                price, old_price = price_for(name, hit), price_for(name, previous)
+                if price is not None and (old_price is None or (strategy != "fewest" and price < old_price)):
+                    candidates[name][sid] = hit
     eligible = {}
     for name, options in candidates.items():
-        primary = {key: hit for key, hit in options.items() if key in preferred}
-        eligible[name] = primary or options
+        product_pages = {key: hit for key, hit in options.items() if hit["evidence_type"] == "product_page"}
+        relevant = product_pages or options
+        primary = {key: hit for key, hit in relevant.items() if key in preferred}
+        eligible[name] = relevant if strategy == "lowest" and price_for else primary or relevant
     # Manual choices can select any found candidate, including a fallback retailer.
     for name, store_id in pins.items():
         if name not in candidates or store_id not in candidates[name]:
@@ -77,7 +92,8 @@ def purchase_plan(shopping, stored, retailers, pins=None, *, language="it", igno
         entries = [{**item, "hit": candidates[item["name"]][sid], "key": product_key(item["name"])} for item in shopping if assignments.get(item["name"]) == sid]
         if entries:
             groups.append({"store": stores[sid], "items": entries})
-    rows = [{"name": name, "key": product_key(name), "candidates": candidates[name], "selected": assignments.get(name),
+    rows = [{"name": name, "term": products[name], "key": product_key(name), "candidates": candidates[name],
+             "listings": list(listings[name].values()), "selected": assignments.get(name),
              "pinned": pins.get(name) if pins.get(name) in candidates[name] else None,
              "hit": candidates[name].get(assignments.get(name))} for name in requested]
     return {"groups": groups, "rows": rows, "assignments": assignments, "covered": len(assignments),

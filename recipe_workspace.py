@@ -22,11 +22,19 @@ MAX_STEPS_LENGTH = 6000
 UNITS = {"g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1), "gramos": ("g", 1),
          "grammi": ("g", 1), "grammo": ("g", 1), "grams": ("g", 1), "kg": ("g", 1000),
          "ml": ("ml", 1), "l": ("ml", 1000), "litro": ("ml", 1000), "litros": ("ml", 1000),
-         "taza": ("taza", 1), "tazas": ("taza", 1),
+         "taza": ("taza", 1), "tazas": ("taza", 1), "cup": ("taza", 1), "cups": ("taza", 1),
          "cucharada": ("cda", 1), "cucharadas": ("cda", 1), "cda": ("cda", 1),
+         "tbsp": ("cda", 1), "tablespoon": ("cda", 1), "tablespoons": ("cda", 1),
+         "cucchiaio": ("cda", 1), "cucchiai": ("cda", 1),
          "cucharadita": ("cdta", 1), "cucharaditas": ("cdta", 1), "cdta": ("cdta", 1),
+         "tsp": ("cdta", 1), "teaspoon": ("cdta", 1), "teaspoons": ("cdta", 1),
+         "cucchiaino": ("cdta", 1), "cucchiaini": ("cdta", 1),
+         "oz": ("oz", 1), "lb": ("lb", 1), "lbs": ("lb", 1),
          "pieza": ("pieza", 1), "piezas": ("pieza", 1)}
-NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?|[½¼¾])"
+VULGAR_FRACTIONS = str.maketrans({"¼": " 1/4", "½": " 1/2", "¾": " 3/4", "⅓": " 1/3", "⅔": " 2/3",
+                                "⅛": " 1/8", "⅜": " 3/8", "⅝": " 5/8", "⅞": " 7/8"})
+FRACTION_GLYPHS = "¼½¾⅓⅔⅛⅜⅝⅞"
+NUMBER = rf"(?:\d+\s+\d+/\d+|\d+/\d+|(?:\d+\s*)?[{FRACTION_GLYPHS}]|\d+(?:[.,]\d+)?)"
 AMOUNT = rf"{NUMBER}(?:\s*(?:[–-]|\b(?:a|o|to|or)\b)\s*{NUMBER})?"
 LINE = re.compile(rf"^({AMOUNT})(?:\s+([^\s]+))?\s+(.+)$", re.I)
 LINE_END = re.compile(rf"^(.+?)[\s,:]+({AMOUNT})\s*([^\s]+)$", re.I)
@@ -35,14 +43,20 @@ SERVINGS = re.compile(r"\s*(\d{1,2})(?:\s+(?:servings?|porciones?|raciones?|pers
 INGREDIENT_UNITS = UNITS.keys() | {
     "diente", "dientes", "rodaja", "rodajas", "pizca", "pizcas", "manojo", "manojos",
     "lata", "latas", "hoja", "hojas", "grano", "granos", "rama", "ramas",
-    "cup", "cups", "tbsp", "tsp", "tablespoon", "tablespoons", "teaspoon", "teaspoons",
-    "oz", "lb", "lbs", "clove", "cloves", "cucchiaio", "cucchiai", "cucchiaino", "cucchiaini",
+    "clove", "cloves",
 }
+
+
+def number_value(number):
+    return sum((Fraction(part.replace(",", ".")) for part in number.translate(VULGAR_FRACTIONS).split()), Fraction())
 
 
 def split_line(line):
     """Only extract explicit leading amounts; ambiguous text remains editable."""
     line = re.sub(r"^\s*[-•*]\s*", "", line).strip()
+    leading_qualifier = re.fullmatch(r"(?:1\s+)?(al gusto|to taste|as needed|a piacere)\s+(.+)", line, flags=re.I)
+    if leading_qualifier:
+        return {"name": leading_qualifier[2], "amount": leading_qualifier[1]}
     qualifier = re.fullmatch(r"(.+?)\s+(al gusto|cantidad necesaria|to taste|as needed|a piacere|q\.?\s*b\.?)", line, flags=re.I)
     if qualifier:
         return {"name": qualifier[1], "amount": qualifier[2]}
@@ -60,6 +74,15 @@ def split_line(line):
     if normalize(unit or "") in INGREDIENT_UNITS:
         return {"name": re.sub(r"^(?:de|of|di)\s+", "", rest, flags=re.I), "amount": f"{number} {unit}"}
     return {"name": f"{unit or ''} {rest}".strip(), "amount": number}
+
+
+def repaired_import_amount(row):
+    """Recover fractions and qualifiers stored in the name by older web imports."""
+    name, amount = row["name"], row["amount"]
+    if row.get("manual") or not re.match(rf"(?:[{FRACTION_GLYPHS}]\s|to taste\s)", name, re.I):
+        return None
+    fields = split_line(f"{amount} {name}".strip())
+    return fields if fields != {"name": name, "amount": amount} and fields["amount"] else None
 
 
 def extract_recipe(raw, *, max_rows=MAX_ROWS):
@@ -99,8 +122,7 @@ def quantity(amount):
         return None
     number, unit = match.groups()
     try:
-        number = {"½": "1/2", "¼": "1/4", "¾": "3/4"}.get(number, number)
-        value = sum((Fraction(part.replace(",", ".")) for part in number.split()), Fraction())
+        value = number_value(number)
         canonical, factor = UNITS.get(normalize(unit or ""), (None, None))
         # Unlabelled counts are not assumed to be compatible.
         if canonical is None or value <= 0:
@@ -120,8 +142,7 @@ def scale_amount(amount, ratio):
     if not match:
         return amount
     def scale(number):
-        number = {"½": "1/2", "¼": "1/4", "¾": "3/4"}.get(number, number)
-        return str(sum((Fraction(part.replace(",", ".")) for part in number.split()), Fraction()) * ratio)
+        return str(number_value(number) * ratio)
     try:
         start, separator, end, suffix = match.groups()
         return scale(start) + (separator + scale(end) if end else "") + (suffix or "")
@@ -188,7 +209,8 @@ def shopping_list(draft):
                 unit = "piezas"
             elif unit == "taza" and item["quantity"] > 1:
                 unit = "tazas"
-            item["amount"] = f"{item['quantity']} {unit}"
+            if unit not in {"oz", "lb"} or len(item["rows"]) > 1:
+                item["amount"] = f"{item['quantity']} {unit}"
     return [{key: value for key, value in row.items() if key != "quantity"} for row in groups.values()]
 
 

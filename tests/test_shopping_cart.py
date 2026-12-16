@@ -40,8 +40,10 @@ class CartTests(unittest.TestCase):
             data['row'] = row
         return self.client.post(f"/mi-receta/{recipe['id']}/carrito", data=data)
 
-    def post(self, **data):
-        return self.client.post('/mi-carrito', data={'csrf': self.csrf, 'revision': self.carts.current(self.owner)['revision'], **data})
+    def post(self, *, inline=False, **data):
+        headers = {'X-Notepad-Edit': '1'} if inline else {}
+        return self.client.post('/mi-carrito', headers=headers,
+                                data={'csrf': self.csrf, 'revision': self.carts.current(self.owner)['revision'], **data})
 
     def test_empty_cart_navigation_and_recipe_does_not_render_store_search(self):
         page = self.client.get('/mi-carrito').get_data(as_text=True)
@@ -139,7 +141,7 @@ class CartTests(unittest.TestCase):
             {'product': 'sale', 'queried_at': '2026-12-03', 'results': [{'title': 'Sale fino', 'url': salt}]},
         ]}
         self.carts.save(self.owner, cart, cart['revision'])
-        self.assertIn('Consultar precios', self.client.get('/mi-carrito').get_data(as_text=True))
+        self.assertIn('Actualizar tiendas y precios', self.client.get('/mi-carrito').get_data(as_text=True))
         now = datetime.now(timezone.utc).isoformat()
         responses = {conad: {'checked_at': now, 'cents': 189, 'product_name': 'Olio di semi di girasole 1 litro'},
                      salt: {'checked_at': now}}
@@ -287,6 +289,27 @@ class CartTests(unittest.TestCase):
         self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '250 g')
         self.assertEqual(DraftStore(self.path).get(self.owner, recipe['id'])['rows'][0]['amount'], '100 g')
 
+    def test_inline_edits_return_updated_markup_and_keep_cart_revision_checks(self):
+        self.add(self.recipe())
+        self.add(self.recipe('500 g', 'pomodoro'))
+        initial = self.carts.current(self.owner)
+        first, second = map(cart_item_key, cart_items(initial))
+        checked = self.post(inline=True, action='pantry', item=first, owned='1')
+        self.assertEqual(checked.status_code, 200)
+        fragment = checked.get_data(as_text=True)
+        self.assertNotIn('<html', fragment)
+        self.assertIn(f'data-cart-revision="{initial["revision"] + 1}"', fragment)
+        self.assertIn('aria-pressed="true"', fragment)
+        self.assertIn('1 de 2 en la despensa', fragment)
+        stale = self.post(inline=True, action='amount', item=second, amount='900 g', revision=initial['revision'])
+        self.assertEqual(stale.status_code, 400)
+        self.assertIn('data-cart-error', stale.get_data(as_text=True))
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '500 g')
+        saved = self.post(inline=True, action='amount', item=second, amount='900 g')
+        self.assertEqual(saved.status_code, 200)
+        self.assertIn('data-notepad-amount>900 g<', saved.get_data(as_text=True))
+        self.assertEqual(cart_items(self.carts.current(self.owner))[0]['amount'], '900 g')
+
     def test_different_recipe_presentations_merge_with_visible_unique_origins(self):
         one, two = self.recipe('100 gr.'), self.recipe('0.2 kg', 'Pecorino Romano', 'Ensalada')
         one['rows'][0]['preparation'] = 'rallado'
@@ -391,3 +414,96 @@ class CartTests(unittest.TestCase):
         self.assertEqual(result.json['status'], 'editable')
         self.assertIn('interrumpió', self.carts.current(self.owner)['error'])
         self.assertTrue(self.carts.current(self.owner)['rows'])
+
+    def test_chilaquiles_search_records_progress_and_keeps_replacements_separate(self):
+        source = extract_recipe(
+            'Chilaquiles Rojos para el Desayuno\nIngredientes\n'
+            '4 huevos fritos\n3 tomatillos verdes\n1 cdta de semilla de comino\n'
+            '1/4 cdta de orégano mexicano seco\n1/2 taza de queso fresco desmenuzado'
+        )
+        for row, name in zip(source['rows'], ('uova fritte', 'tomatillos verdi', 'cumino',
+                                              'origano messicano essiccato', 'formaggio fresco messicano')):
+            row['local_name'] = name
+        recipe = DraftStore(self.path).create(self.owner, source)
+        self.add(recipe)
+        progress = []
+
+        def find(term, *_args, **_kwargs):
+            progress.append(self.client.get('/mi-carrito/estado').json['work'])
+            return {'product': term, 'cached': False, 'queried_at': '2026-12-11', 'results': []}
+
+        with patch('recipe_routes.jobs.submit') as submit, patch('recipe_routes.StoreSearchService.search', side_effect=find):
+            self.assertEqual(self.post(action='stores').status_code, 303)
+            submit.call_args.args[0]()
+
+        total = progress[0]['total']
+        self.assertEqual(progress[0]['completed'], 0)
+        self.assertTrue(all(step['total'] == total for step in progress))
+        self.assertEqual([step['completed'] for step in progress], sorted({step['completed'] for step in progress}))
+        self.assertGreater(progress[-1]['completed'], 0)
+        self.assertIsNone(self.client.get('/mi-carrito/estado').json['work'])
+        cart = self.carts.current(self.owner)
+        searches = {row['product']: row for row in cart['stores']['searches']}
+        self.assertEqual(searches['uova fritte']['term'], 'uova')
+        self.assertTrue(searches['uova fritte']['results'])
+        self.assertEqual(searches['cumino']['term'], 'semi di cumino')
+        self.assertFalse(searches['tomatillos verdi']['results'])
+        options = cart['stores']['alternatives']
+        self.assertEqual(options['tomatillos verdi'][0]['term'], 'tomatillos interi in scatola')
+        self.assertEqual(options['origano messicano essiccato'][0]['term'], 'origano essiccato')
+        self.assertEqual(options['formaggio fresco messicano'][0]['term'], 'primosale di latte vaccino')
+        item = next(item for item in cart_items(cart) if item['name'] == 'formaggio fresco messicano')
+        key = cart_item_key(item)
+        self.assertEqual(self.post(action='store_substitute', item=key, replacement='invented').status_code, 400)
+        self.assertEqual(self.post(action='store_substitute', item=key, replacement='primosale di latte vaccino').status_code, 303)
+        self.assertEqual(self.post(inline=True, action='amount', item=key, amount='80 g').status_code, 200)
+        changed = self.carts.current(self.owner)
+        self.assertEqual(next(row['amount'] for row in cart_items(changed) if cart_item_key(row) == key), '80 g')
+        self.assertIn('primosale di latte vaccino', changed['stores']['requested'])
+        self.assertEqual(DraftStore(self.path).get(self.owner, recipe['id'])['rows'], recipe['rows'])
+
+    def test_existing_mole_cart_repairs_imported_amounts_and_ingredient_names(self):
+        source = extract_recipe('Mole Poblano\nIngredientes\npollo\nchocolate\ncomino\npimienta')
+        for row, name, amount, local_name in zip(source['rows'],
+                ('¼ lb Chicken pieces', '½ oz Mexican chocolate', '⅓ tsp Cumin', 'Allspice berries'),
+                ('3', '3', '', '5'),
+                ('400g pezzi di pollo', '30g cioccolato messicano', 'mezcla di cumino', 'pepitas di alloro')):
+            row.update(name=name, amount=amount, local_name=local_name)
+        recipe = DraftStore(self.path).create(self.owner, source)
+        self.add(recipe)
+        shopping = cart_items(self.carts.current(self.owner))
+        self.assertEqual([(item['shopping_name'], item['amount']) for item in shopping], [
+            ('pollo a pezzi', '3 ¼ lb'), ('cioccolato messicano', '3 ½ oz'), ('cumino', '1/3 cdta'), ('pimento in grani', '5')])
+
+    def test_discover_retries_suggested_terms_then_checks_the_linked_price(self):
+        self.add(self.recipe(product='farina di teff', title='Pan casero'))
+        url = 'https://spesaonline.conad.it/p/conad-farina-di-mais--123456'
+        terms, work = [], []
+
+        def find(term, *_args, **_kwargs):
+            terms.append(term)
+            work.append(self.client.get('/mi-carrito/estado').json['work']['completed'])
+            results = [{'url': url, 'title': 'Conad Farina di Mais 500 g'}] if term != 'farina di teff' else []
+            return {'product': term, 'cached': False, 'queried_at': '2026-12-11', 'results': results}
+
+        def price(target):
+            self.assertEqual(target, url)
+            work.append(self.client.get('/mi-carrito/estado').json['work']['completed'])
+            return {'checked_at': datetime.now(timezone.utc).isoformat(), 'cents': 159, 'product_name': 'Farina di Mais 500 g'}
+
+        proposals = {0: [('farina di riso', 'Usa harina de arroz.'), ('farina di mais', 'Ajusta el agua.')]}
+        with patch('recipe_routes.jobs.submit') as submit, \
+             patch('recipe_routes.StoreSearchService.search', side_effect=find), \
+             patch('recipe_routes.suggest_products', return_value=proposals), \
+             patch('store_prices.fetch_price', side_effect=price) as fetch:
+            response = self.post(action='discover', preferences_form='1', retailers=['conad'])
+            self.assertEqual(response.status_code, 303)
+            self.assertIn('mode=plan', response.location)
+            submit.call_args.args[0]()
+            fetch.assert_called_once_with(url)
+        self.assertEqual(terms, ['farina di teff', 'farina di riso', 'farina di mais'])
+        self.assertEqual(work, sorted(set(work)))
+        self.assertGreaterEqual(work[-1], 70)
+        page = self.client.get('/mi-carrito?mode=plan').get_data(as_text=True)
+        self.assertIn('Alternativa · farina di mais', page)
+        self.assertIn('1,59 €', page)

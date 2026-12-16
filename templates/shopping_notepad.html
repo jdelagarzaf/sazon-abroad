@@ -1,40 +1,45 @@
-<section id="preparar" class="shopping-notepad" aria-labelledby="cart-products-title">
+<section id="preparar" class="shopping-notepad" aria-labelledby="cart-products-title" data-save-error="{{ _('No se pudo guardar el cambio. Inténtalo de nuevo.') }}">
   <div class="shopping-notepad-heading">
     <div>
       <h2 id="cart-products-title">{{ _("Preparar la lista") }}</h2>
-      {% if notepad %}<p>{{ _("{owned} de {total} en la despensa", owned=notepad|length-shopping|length, total=notepad|length) }}</p>{% endif %}
+      {% if notepad %}<p data-pantry-count>{{ _("{owned} de {total} en la despensa", owned=notepad|length-shopping|length, total=notepad|length) }}</p>{% endif %}
     </div>
     {% if notepad %}
       <form method="post" data-paper-action="tear">{{ hidden(draft) }}<button class="shopping-quiet-button" name="action" value="clear" {% if draft.status == 'working' %}disabled{% endif %}>{{ _("Vaciar carrito") }}</button></form>
     {% endif %}
   </div>
+  <p class="essential-note notepad-save-error" data-notepad-error role="alert" hidden></p>
   {% if notepad %}
     <ul class="notepad-products">
       {% for item in notepad %}
         {% set key = cart_item_key(item) %}
-        <li class="notepad-item{% if item.owned %} is-owned{% endif %}">
-          <form method="post" data-paper-action="{{ 'undo' if item.owned else 'check' }}">
+        <li class="notepad-item{% if item.owned %} is-owned{% endif %}" data-notepad-item="{{ key }}">
+          <form method="post" data-notepad-edit="pantry">
             {{ hidden(draft) }}<input type="hidden" name="item" value="{{ key }}"><input type="hidden" name="owned" value="{{ '0' if item.owned else '1' }}">
             <button type="submit" class="shopping-ink-check" name="action" value="pantry" aria-pressed="{{ 'true' if item.owned else 'false' }}"
-                    aria-label="{{ _('Ya tengo {name}', name=item.name) }}" title="{{ _('Cambiar estado en la despensa') }}" {% if draft.status == 'working' %}disabled{% endif %}>{{ checkmark() }}</button>
+                    aria-label="{{ _('Ya tengo {name}', name=item.shopping_name) }}" title="{{ _('Cambiar estado en la despensa') }}" {% if draft.status == 'working' %}disabled{% endif %}>{{ checkmark() }}</button>
           </form>
           <div class="notepad-item-copy">
-            <div class="recipe-product-heading"><strong>{{ item.name }}</strong>{{ product_notes(item) }}</div>
+            <div class="recipe-product-heading"><strong>{{ item.shopping_name }}</strong>{{ product_notes(item) }}</div>
             <p class="cart-origins">{% for recipe in item.recipes %}<a href="{{ url_for('workspace.edit', draft_id=recipe.id) }}#ingrediente-{{ recipe.row_id }}">{{ recipe.title }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>
           </div>
           <div class="notepad-amount">
+            {% if draft.status == 'working' %}
+              <span>{{ _(item.amount) }}</span>
+            {% else %}
             <details>
-              <summary aria-label="{{ _('Editar cantidad de {name}', name=item.name) }}" title="{{ _('Editar cantidad') }}">{{ _(item.amount) }} <span aria-hidden="true">✎</span></summary>
-              <form method="post" class="notepad-edit-amount">
-                {{ hidden(draft) }}<input type="hidden" name="item" value="{{ key }}">
-                <label for="amount-{{ key }}">{{ _("Cantidad") }}</label>
+              <summary aria-label="{{ _('Editar cantidad de {name}', name=item.shopping_name) }}" title="{{ _('Editar cantidad') }}"><span data-notepad-amount>{{ _(item.amount) }}</span> <span aria-hidden="true">✎</span></summary>
+              <form method="post" class="notepad-edit-amount" data-notepad-edit="amount">
+                {{ hidden(draft) }}<input type="hidden" name="item" value="{{ key }}"><input type="hidden" name="action" value="amount">
+                <label class="sr-only" for="amount-{{ key }}">{{ _('Cantidad de {name}', name=item.shopping_name) }}</label>
                 <input id="amount-{{ key }}" name="amount" maxlength="100" value="{{ draft.get('amount_overrides', {}).get(key, item.amount if item.amount != 'Por confirmar' else '') }}" placeholder="250 g">
-                <button class="shopping-quiet-button" name="action" value="amount" {% if draft.status == 'working' %}disabled{% endif %}>{{ _("Guardar") }}</button>
+                <button class="notepad-amount-save" type="submit" aria-label="{{ _('Guardar') }}" title="{{ _('Guardar') }}">{{ checkmark() }}</button>
               </form>
             </details>
+            {% endif %}
           </div>
           <form method="post" data-paper-action="strike">{{ hidden(draft) }}<input type="hidden" name="item" value="{{ key }}">
-            <button type="submit" class="shopping-remove" name="action" value="remove" aria-label="{{ _('Quitar') }} {{ item.name }} {{ _('del carrito') }}" title="{{ _('Quitar del carrito') }}" {% if draft.status == 'working' %}disabled{% endif %}>×</button>
+            <button type="submit" class="shopping-remove" name="action" value="remove" aria-label="{{ _('Quitar') }} {{ item.shopping_name }} {{ _('del carrito') }}" title="{{ _('Quitar del carrito') }}" {% if draft.status == 'working' %}disabled{% endif %}>×</button>
           </form>
         </li>
       {% endfor %}

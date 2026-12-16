@@ -1,6 +1,100 @@
 {
   "checked_on": "2026-12-02",
   "products": {
+    "semi di anice": [
+      {"title": "Conad Anice Semi 35 g", "url": "https://spesaonline.conad.it/p/conad-anice-semi-35-g--111893", "reference_checked_on": "2026-12-11"}
+    ],
+    "cannella in stecche": [
+      {"title": "Italpepe Cannella Stecche", "url": "https://www.spesaonline.unes.it/u2/Dispensa-salata/Olio%2C-aceto%2C-sale-e-spezie/Spezie-e-aromi/Italpepe-Cannella-Stecche/p/95130", "reference_checked_on": "2026-12-11"}
+    ],
+    "chiodi di garofano": [
+      {"title": "Cannamela Chiodi di Garofano Interi 15 g", "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/373033/cannamela-chiodi-di-garofano-interi-15-g", "reference_checked_on": "2026-12-11"},
+      {"title": "Ubena Chiodi di Garofano Interi 25 g", "url": "https://www.spesaonline.unes.it/u2/Dispensa-salata/Olio%2C-aceto%2C-sale-e-spezie/Spezie-e-aromi/Ubena-Chiodi-di-garofano-Interi-25-g/p/110226", "reference_checked_on": "2026-12-11"}
+    ],
+    "pimento in grani": [
+      {"title": "Bembo Pimento in Grani Pepe della Giamaica 40 g", "url": "https://bembo.it/products/pimento-botanica", "reference_checked_on": "2026-12-11"}
+    ],
+    "cumino": [
+      {"title": "Cannamela Erbe Cumino Semi 20 g", "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/373114/cannamela-erbe-cumino-semi-20-g", "reference_checked_on": "2026-12-11"},
+      {"title": "TRS Cumino in Semi 100 g", "url": "https://www.kathay.it/products/cumino-intero", "reference_checked_on": "2026-12-11"}
+    ],
+    "baguette": [
+      {"title": "Pane Baguette", "url": "https://www.coopshop.it/product/baguette1", "reference_checked_on": "2026-12-11"}
+    ],
+    "platano maturo": [
+      {"title": "Kathay Platano maturo fresco 1 kg", "url": "https://www.kathay.it/products/platano-maturo-fresco-1kg-copia", "reference_checked_on": "2026-12-11"}
+    ],
+    "pollo a pezzi": [
+      {"title": "Amadori Qualità 10+ Fusi di Pollo 0,450 kg", "url": "https://www.spesaonline.unes.it/u2/Carne/Pollame/Pollo/Amadori-Qualit%C3%A0-10%2B-Fusi-di-Pollo-0%2C450-kg/p/46230", "reference_checked_on": "2026-12-11"},
+      {"title": "Conad Fusi di Pollo 0,450 kg", "url": "https://spesaonline.conad.it/p/conad-percorso-qualita-fusi-di-pollo-0450-kg--10701452", "reference_checked_on": "2026-12-11"}
+    ],
+    "cioccolato messicano": [
+      {"title": "Cioccolata Calda Messicana Abuelita in tavolette", "url": "https://www.mexsabores.com/es/product-page/cioccolata-calda-messicana-abuelita", "reference_checked_on": "2026-12-11"}
+    ],
+    "cioccolato fondente": [
+      {"title": "Conad Cioccolato Fondente Extra 72% Cacao 100 g", "url": "https://spesaonline.conad.it/p/conad-cioccolato-fondente-extra-72-cacao-100-g--316731", "reference_checked_on": "2026-12-11"},
+      {"title": "Lindt Excellence Tavoletta Cioccolato Fondente 70% 100 g", "url": "https://www.spesaonline.unes.it/u2/Dispensa-dolce/Cioccolato/Tavolette-di-cioccolato-fondente/Lindt-Excellence-Tavoletta-Cioccolato-Fondente-70%25-100-g/p/461164", "reference_checked_on": "2026-12-11"}
+    ],
+    "chile ancho": [
+      {"title": "Ancho Secco Xatze", "url": "https://www.mexsabores.com/es/product-page/ancho-secco-xatze-shop", "reference_checked_on": "2026-12-11"}
+    ],
+    "chipotle secco": [
+      {"title": "Morita Secco Xatze", "url": "https://www.mexsabores.com/en/product-page/morita-secco-xatze-shop", "reference_checked_on": "2026-12-11"}
+    ],
+    "uova fresche": [
+      {
+        "title": "Conad 6 uova fresche medie da galline allevate a terra",
+        "url": "https://spesaonline.conad.it/p/conad-percorso-qualita-6-uova-fresche-medie-da-galline-allevate-a-terra--349582",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "semi di cumino": [
+      {
+        "title": "TRS Cumino in Semi 100 g",
+        "url": "https://www.kathay.it/products/cumino-intero",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "origano foglie": [
+      {
+        "title": "Cannamela Bionatura Origano foglie 10 g",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/373283/cannamela-bionatura-origano-foglie-10-g",
+        "reference_checked_on": "2026-12-11"
+      },
+      {
+        "title": "Conad Origano Foglie 11 g",
+        "url": "https://spesaonline.conad.it/p/conad-origano-foglie-11-g--400470",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "coriandolo fresco": [
+      {
+        "title": "Coriandolo fresco 1 mazzo",
+        "url": "https://www.kathay.it/products/coriandolo",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "chile de árbol secco": [
+      {
+        "title": "Árbol Secco Xatze",
+        "url": "https://www.mexsabores.com/en/product-page/arbol-secco-xatze-shop",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "peperoncino piccante secco intero": [
+      {
+        "title": "Delizie di Calabria Peperoncino Calabrese intero piccante secco 30 g",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/373600/delizie-di-calabria-peperoncino-calabrese-intero-piccante-secco-30-g",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
+    "panna acida": [
+      {
+        "title": "Old El Paso Panna Acida 230 g",
+        "url": "https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/405321/old-el-paso-panna-acida-230-g",
+        "reference_checked_on": "2026-12-11"
+      }
+    ],
     "chile guajillo": [
       {
         "title": "Guajillo Secco Xatze",

@@ -11,7 +11,7 @@
           {% if section.store.logo %}<img src="{{ url_for('static', filename=section.store.logo) }}" alt="" width="48" height="36">{% endif %}
           <div><h3>{{ section.store.name }}</h3><p>{{ _("Stock y sucursal por confirmar") }}</p>
             {% if section.store.id in pricing.stores %}<p>{{ _("Subtotal estimado ·") }} {{ format_euros(pricing.stores[section.store.id]) }}</p>{% endif %}</div>
-        {% else %}<div><h3>{{ _("Sin tienda asignada") }}</h3><p>{{ _("Sin ficha pertinente o búsqueda pendiente") }}</p></div>{% endif %}
+        {% else %}<div><h3>{{ _("Sin tienda asignada") }}</h3><p>{{ _("Revisa las alternativas con ficha de tienda.") if section.has_alternatives else _("Sin ficha pertinente o búsqueda pendiente") }}</p></div>{% endif %}
       </li>
       {% for item in section['items'] %}
         {% set allocation = allocations.get(item.name) %}
@@ -19,13 +19,30 @@
         <li class="cart-product">
           <div class="cart-product-info">
             <div class="recipe-product-heading">
-              {% if item.hit %}<input type="checkbox" class="cart-purchase-check" data-purchase-check="{{ purchase_key(section, item) }}" aria-label="{{ _('Marcar') }} {{ item.name }} {{ _('como comprado') }}">{% endif %}
-              <strong>{% if item.hit %}<a class="recipe-product-link" href="{{ item.hit.url }}" target="_blank" rel="noopener noreferrer" title="{{ _('Ver ficha de producto') if item.hit.evidence_type == 'product_page' else _('Ver catálogo · producto por confirmar') }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</strong>{{ product_notes(item) }}
+              {% if item.hit %}<input type="checkbox" class="cart-purchase-check" data-purchase-check="{{ purchase_key(section, item) }}" aria-label="{{ _('Marcar') }} {{ item.shopping_name }} {{ _('como comprado') }}">{% endif %}
+              <strong>{% if item.hit %}<a class="recipe-product-link" href="{{ item.hit.url }}" target="_blank" rel="noopener noreferrer" title="{{ _('Ver ficha de producto') if item.hit.evidence_type == 'product_page' else _('Ver catálogo · producto por confirmar') }}">{{ item.shopping_name }}</a>{% else %}{{ item.shopping_name }}{% endif %}</strong>{{ product_notes(item) }}
             </div>
             <p class="cart-origins">{% for recipe in item.recipes %}<a href="{{ url_for('workspace.edit', draft_id=recipe.id) }}#ingrediente-{{ recipe.row_id }}">{{ recipe.title }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>
+            {% for option in draft.stores.get('alternatives', {}).get(item.name, []) %}
+              {% set option_price = alternative_prices.get((item.name, option.term)) %}
+              {% set listing = option_price.hit if option_price else option.results[0] %}
+              <details class="cart-change-store">
+                <summary>{{ _("Alternativa") }} · {{ option.term }}{% if option_price %} · {{ format_euros(option_price.cents) }}{% endif %}</summary>
+                {% if option.note %}<p>{{ _(option.note) }}</p>{% endif %}
+                <p><a class="recipe-product-link" href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">{{ listing.retailer_name }} · {{ listing.title }}</a>
+                  {% if option_price %} · {{ _("Precio consultado el") }} <time datetime="{{ option_price.checked_at }}">{{ option_price.checked_at[:10] }}</time>{% endif %}
+                </p>
+                <form method="post">
+                  {{ hidden(draft) }}
+                  <input type="hidden" name="item" value="{{ cart_item_key(item) }}">
+                  <input type="hidden" name="replacement" value="{{ option.term }}">
+                  <button class="shopping-quiet-button" name="action" value="store_substitute">{{ _("Usar en la lista de compra") }}</button>
+                </form>
+              </details>
+            {% endfor %}
             {% if allocation and allocation.candidates|length > 1 %}
               <details class="cart-change-store"><summary>{{ _("Cambiar tienda") }}</summary>
-                <label class="sr-only" for="assign-{{ allocation.key }}">{{ _("Tienda para") }} {{ item.name }}</label>
+                <label class="sr-only" for="assign-{{ allocation.key }}">{{ _("Tienda para") }} {{ item.shopping_name }}</label>
                 <select id="assign-{{ allocation.key }}" name="pin_{{ allocation.key }}" form="cart-distribution">
                   <option value="" {% if not allocation.pinned %}selected{% endif %}>{{ _("Automático ·") }} {{ allocation.hit.retailer_name }}</option>
                   {% for sid, hit in allocation.candidates.items() %}<option value="{{ sid }}" {% if allocation.pinned == sid %}selected{% endif %}>{{ hit.retailer_name }}</option>{% endfor %}

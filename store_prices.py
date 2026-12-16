@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from fractions import Fraction
 from http.client import HTTPException
 from math import ceil
 import re
@@ -22,6 +23,7 @@ PRODUCT_PATHS = {
     "spesaonline.conad.it": r"/p/[^/]+",
     "www.spesaonline.unes.it": r"/u2/(?:[^/]+/)+p/\d+",
     "www.kathay.it": r"/(?:collections/[^/]+/)?products/[^/]+",
+    "bembo.it": r"/products/[^/]+",
     "www.mexsabores.com": r"/(?:[a-z]{2}(?:-[a-z]{2})?/)?product-page/[^/]+",
     "www.coopshop.it": r"/product/[^/]+",
     "www.lidl.it": r"/p/[^/]+/p\d+",
@@ -33,6 +35,10 @@ PACK_MEASURE = re.compile(
     r"(kg|g|gr|ml|cl|l|litri|litro|pz|pezzi|piezas)\b(?:\s*[x×]\s*(\d{1,4})\b)?", re.I,
 )
 PACKAGE_UNITS = {"gr": "g", "cl": "l", "litro": "l", "litri": "l", "pz": "piezas", "pezzi": "piezas"}
+# FDA household measures for recipes. Cups and spoons only convert to a volume package.
+HOUSEHOLD_ML = {"taza": 240, "cda": 15, "cdta": 5}
+WEIGHT_GRAMS = {"oz": Fraction("28.349523125"), "lb": Fraction("453.59237")}
+NON_PACKAGE_PRICES = {"referenceQuantity", "priceType", "validForMemberTier", "eligibleQuantity", "unitCode", "unitText"}
 
 
 def price_url(value):
@@ -74,7 +80,7 @@ def price_sources(shopping, plan, retailers, preferences, language):
                       if (hit := commercial_result(candidate, product, retailers, language=language))]
         references.sort(key=lambda hit: (hit["retailer_id"] != assigned, hit["retailer_id"] not in preferred))
         options = {}
-        for candidate in (row["hit"], *references, *row["candidates"].values()):
+        for candidate in (row["hit"], *row["candidates"].values(), *references, *row.get("listings", ())):
             if not candidate or (scope is not None and candidate["retailer_id"] not in scope):
                 continue
             hit = commercial_result(candidate, product, retailers, language=language)
@@ -82,6 +88,19 @@ def price_sources(shopping, plan, retailers, preferences, language):
                 options.setdefault(url, hit)
         sources[name] = list(options.values())[:3]
     return sources
+
+
+def alternative_prices(stored, quotes):
+    now = datetime.now(timezone.utc)
+    prices = {}
+    for name, options in (stored or {}).get("alternatives", {}).items():
+        for option in options:
+            for hit in option["results"]:
+                quote = current_quote(quotes.get(price_target(hit)), now)
+                if quote and "cents" in quote:
+                    prices[(name, option["term"])] = {**quote, "hit": hit}
+                    break
+    return prices
 
 
 def product_identity(value, base):
@@ -98,8 +117,7 @@ def product_identity(value, base):
 
 
 def offer_amount(offer, today):
-    if not schema_type(offer, "Offer") or any(key in offer for key in (
-            "referenceQuantity", "priceType", "validForMemberTier", "eligibleQuantity")):
+    if not schema_type(offer, "Offer") or NON_PACKAGE_PRICES.intersection(offer):
         return None
     availability = str(offer.get("availability", "")).casefold().rstrip("/").rsplit("/", 1)[-1]
     if availability in {"outofstock", "soldout", "discontinued", "preorder", "presale", "backorder"}:
@@ -113,6 +131,10 @@ def offer_amount(offer, today):
         return None
     value = str(offer.get("price", ""))
     currency = offer.get("priceCurrency")
+    if "price" not in offer and isinstance(spec := offer.get("priceSpecification"), dict):
+        if schema_type(spec, "PriceSpecification") and not NON_PACKAGE_PRICES.intersection(spec):
+            value = str(spec.get("price", ""))
+            currency = spec.get("priceCurrency") or currency
     if not re.fullmatch(r"\d{1,6}(?:[.,]\d{1,2})?", value, re.ASCII) or currency != "EUR":
         return None
     cents = int(Decimal(value.replace(",", ".")) * 100)
@@ -123,10 +145,10 @@ def read_offer(html, url, today):
     parser = StructuredData()
     parser.feed(html)
     target = product_identity(url, url)
+    products = [node for node in schema_nodes(parser.documents) if schema_type(node, "Product")]
+    canonical = {product_identity(value, url) for value in parser.canonical_urls}
     amounts, names = set(), set()
-    for product in schema_nodes(parser.documents):
-        if not schema_type(product, "Product"):
-            continue
+    for product in products:
         offers = product.get("offers")
         if isinstance(offers, dict):
             offers = [offers]
@@ -135,10 +157,11 @@ def read_offer(html, url, today):
         product_link = product_identity(product.get("url") or product.get("@id"), url)
         if product_link and product_link != target:
             continue
+        canonical_match = len(products) == 1 and canonical == {target} and not (product.get("url") or product.get("@id"))
         for offer in offers:
             if not isinstance(offer, dict):
                 continue
-            identity = product_identity(offer.get("url"), url) if offer.get("url") else product_link
+            identity = product_identity(offer["url"], url) if offer.get("url") else product_link or (target if canonical_match else None)
             if target and identity == target and (cents := offer_amount(offer, today)) is not None:
                 amounts.add(cents)
                 names.add(product["name"][:240] if len(offers) == 1 and isinstance(product.get("name"), str) else "")
@@ -208,7 +231,7 @@ def fetch_localized_prices(urls, quotes, progress, now):
         quotes.setdefault(url, {"checked_at": checked_at})["location_checked"] = True
 
 
-def refresh_prices(draft, targets, progress, alternatives=()):
+def refresh_prices(draft, targets, progress, alternatives=(), *, report_work=None):
     now = datetime.now(timezone.utc)
     saved = draft.get("price_quotes", {})
     context = draft.get("context", {})
@@ -219,19 +242,32 @@ def refresh_prices(draft, targets, progress, alternatives=()):
     targets = set(targets)
     all_urls = targets | {url for group in alternatives for url in group}
     quotes = {url: quote for url in all_urls if (quote := current_quote(saved.get(url), now))}
-    fetch_price_batch(targets, quotes, progress)
+    localized_done = 0
+    total = len(all_urls) + int(milan)
+
+    def report(message):
+        if report_work:
+            report_work(message, len(quotes) + localized_done, total)
+        else:
+            progress(message)
+
+    report("Consultando precios…")
+    fetch_price_batch(targets, quotes, report)
     unresolved = [group for group in alternatives if not any("cents" in quotes.get(url, {}) for url in group)]
     needed = targets | {url for group in unresolved for url in group}
     if milan:
-        fetch_localized_prices(needed, quotes, progress, now)
+        fetch_localized_prices(needed, quotes, report, now)
+        localized_done = 1
     # Try a second or third exact listing only while the first one has no useful quote.
     for _ in range(2):
         backup = {next((url for url in group if url not in quotes), None) for group in alternatives
                   if not any("cents" in quotes.get(url, {}) for url in group)} - {None}
         if not backup:
             break
-        fetch_price_batch(backup, quotes, progress)
+        fetch_price_batch(backup, quotes, report)
     draft["price_quotes"] = quotes
+    if report_work:
+        report_work("Consulta de precios completada", total, total)
     return draft
 
 
@@ -253,14 +289,35 @@ def pack_quantity(name):
 
 def package_count(amount, product_name):
     requested, pack = quantity(amount), pack_quantity(product_name)
-    if requested and pack and requested[1] == pack[1]:
-        return ceil(requested[0] / pack[0])
+    if not requested or not pack:
+        return None
+    count, unit = requested
+    if pack[1] == "ml" and unit in HOUSEHOLD_ML:
+        count, unit = count * HOUSEHOLD_ML[unit], "ml"
+    elif pack[1] == "g" and unit in WEIGHT_GRAMS:
+        count, unit = count * WEIGHT_GRAMS[unit], "g"
+    if unit == pack[1]:
+        return ceil(count / pack[0])
     return None
+
+
+def item_package_count(item, quote, hit=None):
+    product_name = quote.get("product_name", "")
+    title = normalize(product_name)
+    # A counted egg in the recipe can use a carton explicitly advertised as N eggs.
+    if re.fullmatch(r"[1-9]\d{0,2}", item["amount"]) and re.match(r"(?:uova|uovo)\b", normalize(shopping_product(item, "it"))):
+        carton = re.search(r"\b([1-9]\d?) uova\b|\buova\b.{0,48}\b(?:x\s*|da |pz )([1-9]\d?)\b", title)
+        if carton:
+            return ceil(int(item["amount"]) / int(carton[1] or carton[2]))
+    package_label = product_name
+    if not PACK_MEASURE.search(package_label) and hit:
+        package_label = hit.get("title", "")
+    return package_count(item["amount"], package_label)
 
 
 def published_package_total(item, hit, quotes, now):
     quote = current_quote(quotes.get(price_target(hit)), now)
-    if quote and "cents" in quote and (packages := package_count(item["amount"], quote["product_name"])):
+    if quote and "cents" in quote and (packages := item_package_count(item, quote, hit)):
         return packages * quote["cents"]
     return None
 
@@ -282,7 +339,7 @@ def estimates(plan, quotes, shopping=None, sources=None):
                 continue
             line = rows[name] = {**quote, "url": hit["url"], "retailer_name": hit.get("retailer_name"),
                                  "reference": hit.get("retailer_id") != store}
-            packages = package_count(item["amount"], quote["product_name"])
+            packages = item_package_count(item, quote, hit)
             if packages:
                 line.update(packages=packages, subtotal=packages * quote["cents"])
                 subtotal += line["subtotal"]
